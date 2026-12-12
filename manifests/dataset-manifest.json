@@ -1,1 +1,46 @@
-{}
+{
+  "generated_at_utc": "2026-12-12T21:02:52.677886+00:00",
+  "source_root": "data/raw/marketscreener",
+  "upstream_manifests": [
+    "2026-10-download-manifest.json",
+    "2026-10-sha256sums.txt",
+    "2026-10-verification.json"
+  ],
+  "summary": {
+    "total_csv_files": 5698,
+    "total_days": 26,
+    "date_range": {
+      "first": "2026-10-01",
+      "last": "2026-10-27"
+    },
+    "missing_october_dates": [
+      "2026-10-16",
+      "2026-10-28",
+      "2026-10-29",
+      "2026-10-30",
+      "2026-10-31"
+    ],
+    "unique_symbols": 243,
+    "total_rows": 8184077,
+    "total_bytes": 559114538,
+    "files_with_time_gaps": 1253,
+    "total_gaps_gt_1m": 1617,
+    "duplicates_symbol_timestamp": 0,
+    "schema_mismatches_count": 0,
+    "null_counts": {
+      "timestamp": 0,
+      "symbol": 0,
+      "rd_value": 0,
+      "open": 0,
+      "high": 0,
+      "low": 0,
+      "close": 0,
+      "volume": 0,
+      "signal_barrier": 0
+    }
+  },
+  "signal_barrier_audit": {
+    "non_null_rows": 8184077,
+    "policy": "STRICTLY_EXCLUDED_FROM_FEATURES_LABELS_AND_FILTERS"
+  }
+}
