@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-13T09:56:37.688467+00:00",
+  "generated_at_utc": "2026-12-13T10:07:14.479251+00:00",
   "model_version": "0.1.0-lgbm-1m",
   "algorithm": "LightGBMClassifier (multiclass, CPU)",
   "timeframe": "1m",

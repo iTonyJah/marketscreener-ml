@@ -142,7 +142,8 @@ def run_training() -> None:
     model.fit(
         X_train,
         y_train_cls,
-        eval_set=[(X_val, y_val_cls)],
+        eval_X=X_val,
+        eval_y=y_val_cls,
         callbacks=[lgb.early_stopping(stopping_rounds=30, verbose=False)],
     )
 
