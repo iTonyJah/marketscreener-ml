@@ -1,21 +1,61 @@
 import json
 from pathlib import Path
+from typing import Optional
+import joblib
 import numpy as np
+
+from src.features.feature_builder import compute_features_from_window
 from src.service.validator import InferenceEnvelope, WindowValidator
 
-MODEL_VERSION = "0.1.0-stub"
+MODEL_PATH = Path("artifacts/model_lgbm_1m.joblib")
+LABEL_MAP = {-1: "SELL_HOLD", 0: "NEUTRAL", 1: "BUY_HOLD"}
 
-def predict_stub(features: np.ndarray) -> dict:
-    last_close = float(features[-1, 4])
-    return {
-        "direction_state": 0,
-        "direction_label": "NEUTRAL",
-        "confidence": 1.0,
-        "probabilities": {"SELL_HOLD": 0.0, "NEUTRAL": 1.0, "BUY_HOLD": 0.0},
-        "price": last_close,
-    }
 
-def run_inference(payload: dict, validator: WindowValidator) -> list:
+class DirectionInferenceService:
+    def __init__(self, model_path: Path = MODEL_PATH):
+        self.model_path = model_path
+        self.bundle: Optional[dict] = None
+        self.model_version = "0.1.0-stub"
+        if self.model_path.exists():
+            self.bundle = joblib.load(self.model_path)
+            self.model_version = self.bundle.get("model_version", "0.1.0-lgbm-1m")
+
+    def predict_window(self, features: np.ndarray) -> dict:
+        last_close = float(features[-1, 4])
+        if self.bundle is None:
+            return {
+                "direction_state": 0,
+                "direction_label": "NEUTRAL",
+                "confidence": 1.0,
+                "probabilities": {"SELL_HOLD": 0.0, "NEUTRAL": 1.0, "BUY_HOLD": 0.0},
+                "price": last_close,
+            }
+
+        feat_vec = compute_features_from_window(features).reshape(1, -1).astype(np.float32)
+        model = self.bundle["model"]
+        probs = model.predict_proba(feat_vec)[0]  # порядок классов: [-1, 0, 1]
+        best_idx = int(np.argmax(probs))
+        state = int(self.bundle["classes"][best_idx])
+
+        return {
+            "direction_state": state,
+            "direction_label": LABEL_MAP[state],
+            "confidence": round(float(probs[best_idx]), 4),
+            "probabilities": {
+                "SELL_HOLD": round(float(probs[0]), 4),
+                "NEUTRAL": round(float(probs[1]), 4),
+                "BUY_HOLD": round(float(probs[2]), 4),
+            },
+            "price": last_close,
+        }
+
+
+def run_inference(
+    payload: dict,
+    validator: WindowValidator,
+    service: Optional[DirectionInferenceService] = None,
+) -> list:
+    srv = service or DirectionInferenceService()
     envelope = InferenceEnvelope(**payload)
     ok, msg = validator.validate_envelope(envelope)
     if not ok:
@@ -24,14 +64,14 @@ def run_inference(payload: dict, validator: WindowValidator) -> list:
     outputs = []
     for item in envelope.items:
         status, reason = validator.validate_item(
-            item, envelope.generatedAt, MODEL_VERSION, envelope.timeframe
+            item, envelope.generatedAt, srv.model_version, envelope.timeframe
         )
         if status != "READY":
             outputs.append({
                 "symbol": item.symbol,
                 "timeframe": envelope.timeframe,
                 "windowEndTimestamp": item.windowEndTimestamp,
-                "model_version": MODEL_VERSION,
+                "model_version": srv.model_version,
                 "status": status,
                 "reason": reason,
                 "signal": None,
@@ -39,16 +79,17 @@ def run_inference(payload: dict, validator: WindowValidator) -> list:
             continue
 
         arr = np.asarray(item.features, dtype=np.float64)
-        pred = predict_stub(arr)
+        pred = srv.predict_window(arr)
         outputs.append({
             "symbol": item.symbol,
             "timeframe": envelope.timeframe,
             "windowEndTimestamp": item.windowEndTimestamp,
-            "model_version": MODEL_VERSION,
+            "model_version": srv.model_version,
             "status": "OK",
             **pred,
         })
     return outputs
+
 
 if __name__ == "__main__":
     sample_path = Path("fixtures/sample_window_1m.json")
