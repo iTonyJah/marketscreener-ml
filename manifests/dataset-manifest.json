@@ -1,11 +1,7 @@
 {
-  "generated_at_utc": "2026-12-12T21:02:52.677886+00:00",
+  "generated_at_utc": "2026-12-13T19:18:33.107633+00:00",
   "source_root": "data/raw/marketscreener",
-  "upstream_manifests": [
-    "2026-10-download-manifest.json",
-    "2026-10-sha256sums.txt",
-    "2026-10-verification.json"
-  ],
+  "upstream_manifests": [],
   "summary": {
     "total_csv_files": 5698,
     "total_days": 26,

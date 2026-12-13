@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-13T10:07:14.479251+00:00",
+  "generated_at_utc": "2026-12-13T19:35:37.429514+00:00",
   "model_version": "0.1.0-lgbm-1m",
   "algorithm": "LightGBMClassifier (multiclass, CPU)",
   "timeframe": "1m",
@@ -46,7 +46,7 @@
   },
   "artifact": {
     "path": "artifacts/model_lgbm_1m.joblib",
-    "sha256": "c782c3628b2f0750e6a704b3865ffba8c664e271d45f4e9d361a70b7d11c83cc"
+    "sha256": "afce67da358ec1b9acbd4b0be8111468cedcbe80a1e767d204755d75b27d3c13"
   },
   "test_metrics": {
     "majority_baseline": {
