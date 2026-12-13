@@ -6,5 +6,14 @@ labels:
   horizon_bars: 10
   vol_window: 30
   vol_multiplier: 0.8
-  min_return_pct: 0.0015   # минимум 0.15% движения за H баров
-  stability_ratio: 0.5     # средний сдвиг на окне [1..H] должен быть >= 50% от порога
+  min_return_pct: 0.0015
+  stability_ratio: 0.5
+
+train:
+  # 26 торговых дней (2026-10-01 .. 2026-10-27):
+  # 18 дней train, 4 дня val, 4 дня test
+  train_end_date: "2026-10-20"
+  val_end_date: "2026-10-23"
+  embargo_bars: 15
+  sample_frac_train: 0.35   # подвыборка для быстрого и стабильного обучения на CPU (~2 млн строк)
+  random_seed: 42
