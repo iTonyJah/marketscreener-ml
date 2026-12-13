@@ -1,1 +1,51 @@
-{}
+{
+  "generated_at_utc": "2026-12-13T09:47:13.719395+00:00",
+  "timeframe": "1m",
+  "lookback_steps": 64,
+  "input_columns": [
+    "rd_value",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume"
+  ],
+  "num_features": 29,
+  "feature_names": [
+    "rd_last",
+    "rd_diff_1",
+    "rd_diff_3",
+    "rd_diff_5",
+    "rd_diff_10",
+    "rd_mean_5",
+    "rd_mean_15",
+    "rd_mean_30",
+    "rd_std_15",
+    "rd_std_30",
+    "rd_zscore_30",
+    "rd_zscore_64",
+    "rd_min_max_pos_30",
+    "ret_1",
+    "ret_3",
+    "ret_5",
+    "ret_10",
+    "ret_15",
+    "ret_30",
+    "ret_63",
+    "vol_std_10",
+    "vol_std_30",
+    "vol_ratio_10_30",
+    "close_pos_in_range_15",
+    "close_pos_in_range_64",
+    "bar_body_pct",
+    "bar_range_pct",
+    "vol_log_last",
+    "vol_ratio_15"
+  ],
+  "causality_guarantees": {
+    "uses_future_bars": false,
+    "uses_signal_barrier": false,
+    "cross_gap_stitching": false,
+    "online_offline_parity": "verified_by_unit_test"
+  }
+}
