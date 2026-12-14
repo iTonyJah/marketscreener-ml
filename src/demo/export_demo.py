@@ -108,7 +108,7 @@ def run(
             csv_path = raw_dir / day / f"{sym}.csv"
             if not csv_path.exists():
                 continue
-            raw_df = pd.read_csv(csv_path, usecols=["timestamp", "symbol"] + INPUT_COLUMNS)
+            raw_df = pd.read_csv(csv_path, usecols=["timestamp", "symbol"] + INPUT_COLUMNS, dtype={"symbol": str})
             parts.append(predict_day(raw_df, day, bundle, cfg["labels"]))
 
     result = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=DEMO_COLUMNS)
