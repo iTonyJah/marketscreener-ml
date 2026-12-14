@@ -50,3 +50,23 @@ def test_split_purges_rows_that_look_into_next_split():
     # Выборки не пересекаются
     idx = [set(s.index) for s in splits.values()]
     assert not (idx[0] & idx[1]) and not (idx[1] & idx[2]) and not (idx[0] & idx[2])
+
+
+def test_confidence_threshold():
+    from src.tune_multi_tf import apply_threshold, best_threshold
+
+    # Столбцы: [-1, 0, 1]
+    probs = np.array([
+        [0.50, 0.20, 0.30],  # SELL с уверенностью 0.50
+        [0.10, 0.20, 0.70],  # BUY с уверенностью 0.70
+        [0.20, 0.60, 0.20],  # NEUTRAL
+        [0.80, 0.10, 0.10],  # сильный SELL
+    ])
+    assert list(apply_threshold(probs, 0.0)) == [-1, 1, 0, -1]
+    # Порог 0.6: слабый SELL становится NEUTRAL, сильный BUY остается
+    assert list(apply_threshold(probs, 0.6)) == [0, 1, 0, -1]
+
+    # Если истинный класс первой строки NEUTRAL, лучший порог должен убрать слабый SELL
+    thr, f1 = best_threshold(probs, np.array([0, 1, 0, -1]))
+    assert 0.5 < thr <= 0.7
+    assert f1 == 1.0

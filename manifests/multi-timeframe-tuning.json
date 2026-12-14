@@ -1,0 +1,485 @@
+{
+  "generated_at_utc": "2026-12-14T17:59:45.564590+00:00",
+  "selection": "config and threshold chosen by val Macro F1, test evaluated once",
+  "thresholds_grid": [
+    0.0,
+    0.34,
+    0.9
+  ],
+  "configs": {
+    "A_base": {
+      "n_estimators": 250,
+      "learning_rate": 0.05,
+      "num_leaves": 31,
+      "subsample": 0.8
+    },
+    "B_leaves63": {
+      "n_estimators": 1000,
+      "learning_rate": 0.05,
+      "num_leaves": 63,
+      "min_child_samples": 100,
+      "subsample": 0.8,
+      "subsample_freq": 1
+    },
+    "C_leaves127": {
+      "n_estimators": 1500,
+      "learning_rate": 0.03,
+      "num_leaves": 127,
+      "min_child_samples": 300,
+      "subsample": 0.8,
+      "subsample_freq": 1
+    },
+    "D_reg": {
+      "n_estimators": 1000,
+      "learning_rate": 0.05,
+      "num_leaves": 31,
+      "min_child_samples": 200,
+      "reg_lambda": 5.0,
+      "subsample": 0.8,
+      "subsample_freq": 1
+    }
+  },
+  "timeframes": {
+    "5m": {
+      "split_sizes": {
+        "train": 1079349,
+        "val": 180426,
+        "test": 228713
+      },
+      "trials": [
+        {
+          "config": "A_base",
+          "best_iteration": 250,
+          "val_macro_f1_raw": 0.3945,
+          "val_best_threshold": 0.46,
+          "val_macro_f1_filtered": 0.4609
+        },
+        {
+          "config": "B_leaves63",
+          "best_iteration": 1000,
+          "val_macro_f1_raw": 0.4141,
+          "val_best_threshold": 0.5,
+          "val_macro_f1_filtered": 0.4696
+        },
+        {
+          "config": "C_leaves127",
+          "best_iteration": 1500,
+          "val_macro_f1_raw": 0.423,
+          "val_best_threshold": 0.5,
+          "val_macro_f1_filtered": 0.4707
+        },
+        {
+          "config": "D_reg",
+          "best_iteration": 1000,
+          "val_macro_f1_raw": 0.4063,
+          "val_best_threshold": 0.5,
+          "val_macro_f1_filtered": 0.4704
+        }
+      ],
+      "selected": {
+        "config": "C_leaves127",
+        "best_iteration": 1500,
+        "val_macro_f1_raw": 0.423,
+        "val_best_threshold": 0.5,
+        "val_macro_f1_filtered": 0.4707
+      },
+      "test": {
+        "base_raw": {
+          "model_name": "5m A_base, без порога",
+          "samples": 228713,
+          "macro_f1": 0.4037,
+          "per_class_f1": {
+            "-1": 0.3417,
+            "0": 0.5276,
+            "1": 0.3417
+          },
+          "predicted_distribution_pct": {
+            "-1": 31.47,
+            "0": 35.03,
+            "1": 33.5
+          },
+          "confusion_matrix": [
+            [
+              17911,
+              7977,
+              6980
+            ],
+            [
+              47934,
+              64142,
+              50945
+            ],
+            [
+              6135,
+              7990,
+              18699
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.447,
+            "avg_state_duration_bars": 2.23
+          }
+        },
+        "best_raw": {
+          "model_name": "5m C_leaves127, без порога",
+          "samples": 228713,
+          "macro_f1": 0.4313,
+          "per_class_f1": {
+            "-1": 0.3521,
+            "0": 0.5881,
+            "1": 0.3537
+          },
+          "predicted_distribution_pct": {
+            "-1": 28.34,
+            "0": 42.3,
+            "1": 29.36
+          },
+          "confusion_matrix": [
+            [
+              17196,
+              10202,
+              5470
+            ],
+            [
+              42639,
+              76379,
+              44003
+            ],
+            [
+              4984,
+              10156,
+              17684
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.4373,
+            "avg_state_duration_bars": 2.27
+          }
+        },
+        "best_filtered": {
+          "model_name": "5m C_leaves127, порог 0.5",
+          "samples": 228713,
+          "macro_f1": 0.4748,
+          "per_class_f1": {
+            "-1": 0.3301,
+            "0": 0.7507,
+            "1": 0.3435
+          },
+          "predicted_distribution_pct": {
+            "-1": 14.44,
+            "0": 70.39,
+            "1": 15.18
+          },
+          "confusion_matrix": [
+            [
+              10874,
+              19978,
+              2016
+            ],
+            [
+              20316,
+              121612,
+              21093
+            ],
+            [
+              1829,
+              19396,
+              11599
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.3446,
+            "avg_state_duration_bars": 2.88
+          }
+        }
+      }
+    },
+    "15m": {
+      "split_sizes": {
+        "train": 305799,
+        "val": 48214,
+        "test": 60430
+      },
+      "trials": [
+        {
+          "config": "A_base",
+          "best_iteration": 250,
+          "val_macro_f1_raw": 0.381,
+          "val_best_threshold": 0.45,
+          "val_macro_f1_filtered": 0.4293
+        },
+        {
+          "config": "B_leaves63",
+          "best_iteration": 1000,
+          "val_macro_f1_raw": 0.4074,
+          "val_best_threshold": 0.48,
+          "val_macro_f1_filtered": 0.4385
+        },
+        {
+          "config": "C_leaves127",
+          "best_iteration": 1500,
+          "val_macro_f1_raw": 0.4185,
+          "val_best_threshold": 0.48,
+          "val_macro_f1_filtered": 0.4378
+        },
+        {
+          "config": "D_reg",
+          "best_iteration": 994,
+          "val_macro_f1_raw": 0.3963,
+          "val_best_threshold": 0.48,
+          "val_macro_f1_filtered": 0.4416
+        }
+      ],
+      "selected": {
+        "config": "D_reg",
+        "best_iteration": 994,
+        "val_macro_f1_raw": 0.3963,
+        "val_best_threshold": 0.48,
+        "val_macro_f1_filtered": 0.4416
+      },
+      "test": {
+        "base_raw": {
+          "model_name": "15m A_base, без порога",
+          "samples": 60430,
+          "macro_f1": 0.3824,
+          "per_class_f1": {
+            "-1": 0.2626,
+            "0": 0.5729,
+            "1": 0.3118
+          },
+          "predicted_distribution_pct": {
+            "-1": 28.32,
+            "0": 39.6,
+            "1": 32.08
+          },
+          "confusion_matrix": [
+            [
+              3215,
+              1858,
+              2305
+            ],
+            [
+              11867,
+              19443,
+              12638
+            ],
+            [
+              2030,
+              2632,
+              4442
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.3811,
+            "avg_state_duration_bars": 2.57
+          }
+        },
+        "best_raw": {
+          "model_name": "15m D_reg, без порога",
+          "samples": 60430,
+          "macro_f1": 0.3933,
+          "per_class_f1": {
+            "-1": 0.2743,
+            "0": 0.5886,
+            "1": 0.317
+          },
+          "predicted_distribution_pct": {
+            "-1": 27.44,
+            "0": 41.75,
+            "1": 30.81
+          },
+          "confusion_matrix": [
+            [
+              3286,
+              1985,
+              2107
+            ],
+            [
+              11475,
+              20358,
+              12115
+            ],
+            [
+              1824,
+              2886,
+              4394
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.3996,
+            "avg_state_duration_bars": 2.45
+          }
+        },
+        "best_filtered": {
+          "model_name": "15m D_reg, порог 0.48",
+          "samples": 60430,
+          "macro_f1": 0.4287,
+          "per_class_f1": {
+            "-1": 0.2535,
+            "0": 0.7597,
+            "1": 0.2728
+          },
+          "predicted_distribution_pct": {
+            "-1": 12.83,
+            "0": 71.81,
+            "1": 15.35
+          },
+          "confusion_matrix": [
+            [
+              1918,
+              4349,
+              1111
+            ],
+            [
+              5111,
+              33178,
+              5659
+            ],
+            [
+              727,
+              5870,
+              2507
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.3125,
+            "avg_state_duration_bars": 3.11
+          }
+        }
+      }
+    },
+    "1m": {
+      "split_sizes": {
+        "train": 2005600,
+        "val": 979107,
+        "test": 1323704
+      },
+      "trials": [
+        {
+          "config": "A_base",
+          "best_iteration": 250,
+          "val_macro_f1_raw": 0.4295,
+          "val_best_threshold": 0.54,
+          "val_macro_f1_filtered": 0.5174
+        }
+      ],
+      "selected": {
+        "config": "A_base",
+        "best_iteration": 250,
+        "val_macro_f1_raw": 0.4295,
+        "val_best_threshold": 0.54,
+        "val_macro_f1_filtered": 0.5174
+      },
+      "test": {
+        "base_raw": {
+          "model_name": "1m A_base, без порога",
+          "samples": 1323704,
+          "macro_f1": 0.447,
+          "per_class_f1": {
+            "-1": 0.403,
+            "0": 0.5421,
+            "1": 0.3958
+          },
+          "predicted_distribution_pct": {
+            "-1": 32.21,
+            "0": 35.46,
+            "1": 32.33
+          },
+          "confusion_matrix": [
+            [
+              125326,
+              44029,
+              26193
+            ],
+            [
+              277565,
+              381701,
+              279592
+            ],
+            [
+              23459,
+              43680,
+              122159
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.3906,
+            "avg_state_duration_bars": 2.56
+          }
+        },
+        "best_raw": {
+          "model_name": "1m A_base, без порога",
+          "samples": 1323704,
+          "macro_f1": 0.447,
+          "per_class_f1": {
+            "-1": 0.403,
+            "0": 0.5421,
+            "1": 0.3958
+          },
+          "predicted_distribution_pct": {
+            "-1": 32.21,
+            "0": 35.46,
+            "1": 32.33
+          },
+          "confusion_matrix": [
+            [
+              125326,
+              44029,
+              26193
+            ],
+            [
+              277565,
+              381701,
+              279592
+            ],
+            [
+              23459,
+              43680,
+              122159
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.3906,
+            "avg_state_duration_bars": 2.56
+          }
+        },
+        "best_filtered": {
+          "model_name": "1m A_base, порог 0.54",
+          "samples": 1323704,
+          "macro_f1": 0.5215,
+          "per_class_f1": {
+            "-1": 0.3897,
+            "0": 0.7795,
+            "1": 0.3955
+          },
+          "predicted_distribution_pct": {
+            "-1": 12.84,
+            "0": 73.94,
+            "1": 13.23
+          },
+          "confusion_matrix": [
+            [
+              71205,
+              118849,
+              5494
+            ],
+            [
+              93932,
+              747378,
+              97548
+            ],
+            [
+              4780,
+              112467,
+              72051
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.2586,
+            "avg_state_duration_bars": 3.86
+          }
+        }
+      }
+    }
+  }
+}

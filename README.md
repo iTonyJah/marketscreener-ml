@@ -126,6 +126,14 @@ python -m src.train_multi_tf
 
 ## 7. Структура артефактов и отчётов
 
+Подбор гиперпараметров и порога уверенности для `5m` и `15m` (выбор по val, test один раз):
+
+```bash
+python -m src.tune_multi_tf
+```
+
+Результаты: `reports/multi-timeframe-tuning.md` и `manifests/multi-timeframe-tuning.json`.
+
 - `manifests/` — паспорта датасета (`dataset-manifest.json`), правил разметки (`label-definition.json`), схемы 29 признаков (`feature-schema.json`) и обученной модели (`model-manifest.json`, **Macro F1 = 0.4487** на отложенной тестовой выборке).
 - `reports/` — отчёт по аудиту данных (`data-audit.md`), оценка моделей (`evaluation.md`), карточка модели (`model-card.md`) и описание контракта инференса (`integration.md`).
 - `fixtures/sample_window_1m.json` — эталонный входной JSON-пакет `[64][6]` для проверки сервиса.
