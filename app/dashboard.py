@@ -279,8 +279,11 @@ def state_strip(fig: go.Figure, df: pd.DataFrame, columns: dict, row: int) -> No
         [1 / 3, CLASS_COLORS[0]], [2 / 3, CLASS_COLORS[0]],
         [2 / 3, CLASS_COLORS[1]], [1.0, CLASS_COLORS[1]],
     ]
-    z = np.vstack([df[c].to_numpy() for c in columns])
-    text = np.vectorize(CLASS_LABELS.get)(z)
+    z = np.vstack([df[c].to_numpy(dtype=float) for c in columns])
+    names = np.array([CLASS_LABELS[c] for c in (-1, 0, 1)], dtype=object)
+    text = np.full(z.shape, "нет прогноза", dtype=object)
+    has_value = ~np.isnan(z)
+    text[has_value] = names[(z[has_value] + 1).astype(int)]
     fig.add_trace(go.Heatmap(
         z=z, x=df["time"], y=list(columns.values()), zmin=-1, zmax=1, colorscale=scale,
         showscale=False, xgap=0, ygap=3, text=text,
@@ -322,18 +325,22 @@ def page_demo() -> None:
     cols[2].metric("Переключений, LightGBM", f"{dyn['switch_rate']:.1%}")
     cols[3].metric("Переключений, разметка", f"{dyn_true['switch_rate']:.1%}")
 
+    # Ставим строки на сетку с шагом 1 минута. Минуты без прогноза (разрывы, прогрев окна)
+    # получают NaN, и линии не соединяют точки через пропуск.
+    plot_df = sub.set_index("time").asfreq("1min").reset_index()
+
     fig = make_subplots(
         rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.08, row_heights=[0.5, 0.2, 0.3],
         subplot_titles=("Цена close", "Состояние: разметка и прогнозы", "Вероятности LightGBM"),
     )
     fig.add_trace(go.Scatter(
-        x=sub["time"], y=sub["close"], mode="lines", name="close", line=dict(color="#666666", width=2),
+        x=plot_df["time"], y=plot_df["close"], mode="lines", name="close", line=dict(color="#666666", width=2),
         hovertemplate="%{x|%H:%M}  close %{y}<extra></extra>", showlegend=False,
     ), row=1, col=1)
-    state_strip(fig, sub, {"pred_rule": "Rule-based", "pred_lgbm": "LightGBM", "target": "Разметка"}, row=2)
+    state_strip(fig, plot_df, {"pred_rule": "Rule-based", "pred_lgbm": "LightGBM", "target": "Разметка"}, row=2)
     for key, cls in (("p_sell", -1), ("p_buy", 1)):
         fig.add_trace(go.Scatter(
-            x=sub["time"], y=sub[key], mode="lines", name=f"P({CLASS_LABELS[cls]})",
+            x=plot_df["time"], y=plot_df[key], mode="lines", name=f"P({CLASS_LABELS[cls]})",
             line=dict(color=CLASS_COLORS[cls], width=2),
             hovertemplate="%{x|%H:%M}  %{y:.2f}<extra>" + CLASS_LABELS[cls] + "</extra>",
         ), row=3, col=1)
@@ -342,7 +349,7 @@ def page_demo() -> None:
     st.plotly_chart(style(fig, 640), width="stretch")
     st.caption(
         "Цвета состояний: красный - SELL_HOLD, серый - NEUTRAL, синий - BUY_HOLD. "
-        "Выделите участок мышью, чтобы увеличить его."
+        "Пустые участки - минуты без прогноза (разрыв в данных). Выделите участок мышью, чтобы увеличить его."
     )
 
     with st.expander("Таблица строк"):
