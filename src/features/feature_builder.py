@@ -130,7 +130,7 @@ def compute_features_from_window(window: np.ndarray) -> np.ndarray:
     )
 
 
-def compute_features_for_df(df: pd.DataFrame) -> pd.DataFrame:
+def compute_features_for_df(df: pd.DataFrame, bar_ms: int = BAR_MS) -> pd.DataFrame:
     """
     Векторизованный расчёт тех же 29 признаков для суточного DataFrame.
     Помечает строки как невалидные (NaN), если в предыдущих 63 шагах был временной разрыв (> 60_000 мс)
@@ -140,7 +140,7 @@ def compute_features_for_df(df: pd.DataFrame) -> pd.DataFrame:
 
     # Проверка непрерывности окна из 64 баров назад: timestamp[t] - timestamp[t - 63] == 63 * 60_000
     is_contiguous_64 = (work["timestamp"] - work["timestamp"].shift(LOOKBACK_STEPS - 1)) == (
-        (LOOKBACK_STEPS - 1) * BAR_MS
+        (LOOKBACK_STEPS - 1) * bar_ms
     )
 
     rd = work["rd_value"]
