@@ -87,7 +87,8 @@ def build_all_labels() -> None:
 
     for csv_path in csv_files:
         # Читаем ТОЛЬКО разрешённые колонки — гарантируем отсутствие доступа к signal_barrier
-        df = pd.read_csv(csv_path, usecols=ALLOWED_COLS)
+        # symbol читаем как строку: тикеры из одних цифр pandas иначе превращает в int
+        df = pd.read_csv(csv_path, usecols=ALLOWED_COLS, dtype={"symbol": str})
         labeled = compute_labels_for_series(
             df,
             horizon_bars=lcfg["horizon_bars"],
