@@ -32,3 +32,27 @@
 - `event_detected`, `event_score`, `price`, `model_version`.
 
 Online/offline parity дополнительных reversal-признаков проверяется в `tests/test_reversal_labels.py`; граничные состояния инференса — в `tests/test_reversal_inference.py`.
+
+## 5. HTTP API и пакетный режим
+Сервис инференса доступен в двух режимах. Оба режима используют одну функцию `run_inference`, поэтому контракт в них одинаковый.
+
+### HTTP API (FastAPI)
+Запустите сервер:
+```bash
+uvicorn src.service.app:app --port 8000
+```
+
+| Метод | Путь | Назначение |
+|---|---|---|
+| `GET` | `/health` | версия модели и признак `model_loaded` |
+| `POST` | `/predict` | конверт из раздела 1, ответ `{"model_version": ..., "results": [...]}` |
+
+Сервер загружает модель один раз при старте. Валидатор тоже один на процесс, поэтому повторное окно получает статус `DUPLICATE` и в следующих запросах.
+Если в конверте нет обязательного поля, сервер отвечает кодом `422`.
+Если файла `artifacts/model_lgbm_1m.joblib` нет, сервис работает в режиме заглушки (`model_version = 0.1.0-stub`, всегда `NEUTRAL`). Поле `model_loaded` в `/health` показывает этот режим.
+
+### Пакетный режим (CLI)
+```bash
+python -m src.infer --input fixtures/sample_window_1m.json --output out/result.json
+```
+Без `--output` скрипт выводит результат в консоль. Тесты обоих режимов находятся в `tests/test_api.py`.
