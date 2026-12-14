@@ -1,0 +1,531 @@
+{
+  "generated_at_utc": "2026-12-14T17:42:58.224677+00:00",
+  "label_parameters": {
+    "horizon_bars": 10,
+    "vol_window": 30,
+    "vol_multiplier": 0.8,
+    "min_return_pct": 0.0015,
+    "stability_ratio": 0.5
+  },
+  "split": {
+    "train_dates": "<= 2026-10-20",
+    "val_dates": "> 2026-10-20 and <= 2026-10-23",
+    "test_dates": "> 2026-10-23",
+    "purge": "row kept only if its label ends before the next split starts"
+  },
+  "min_rows_per_split": 500,
+  "reliable_test_rows": 10000,
+  "common_outages": [
+    {
+      "start_utc": "2026-10-06 18:44",
+      "max_missing_minutes": 2,
+      "symbols": 202
+    },
+    {
+      "start_utc": "2026-10-14 15:32",
+      "max_missing_minutes": 1,
+      "symbols": 169
+    },
+    {
+      "start_utc": "2026-10-19 17:40",
+      "max_missing_minutes": 3,
+      "symbols": 225
+    },
+    {
+      "start_utc": "2026-10-22 17:52",
+      "max_missing_minutes": 1,
+      "symbols": 198
+    },
+    {
+      "start_utc": "2026-10-23 22:14",
+      "max_missing_minutes": 1,
+      "symbols": 126
+    },
+    {
+      "start_utc": "2026-10-24 09:29",
+      "max_missing_minutes": 2,
+      "symbols": 236
+    },
+    {
+      "start_utc": "2026-10-24 16:00",
+      "max_missing_minutes": 2,
+      "symbols": 236
+    }
+  ],
+  "timeframes": {
+    "5m": {
+      "bar_minutes": 5,
+      "intervals_with_data": 1637409,
+      "complete_bars": 1635290,
+      "complete_share_pct": 99.87,
+      "labeled_rows": 1491828,
+      "split_sizes": {
+        "train": 1079349,
+        "val": 180426,
+        "test": 228713
+      },
+      "class_distribution_pct": {
+        "-1": 15.88,
+        "0": 69.86,
+        "1": 14.26
+      },
+      "status": "trained",
+      "reliable": true,
+      "test_dates_covered": [
+        "2026-10-24",
+        "2026-10-25",
+        "2026-10-26",
+        "2026-10-27"
+      ],
+      "model_path": "artifacts/model_lgbm_5m.joblib",
+      "best_iteration": 250,
+      "test_metrics": {
+        "majority_baseline": {
+          "model_name": "Majority (NEUTRAL)",
+          "samples": 228713,
+          "macro_f1": 0.2774,
+          "per_class_f1": {
+            "-1": 0.0,
+            "0": 0.8323,
+            "1": 0.0
+          },
+          "predicted_distribution_pct": {
+            "-1": 0.0,
+            "0": 100.0,
+            "1": 0.0
+          },
+          "confusion_matrix": [
+            [
+              0,
+              32868,
+              0
+            ],
+            [
+              0,
+              163021,
+              0
+            ],
+            [
+              0,
+              32824,
+              0
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.0,
+            "avg_state_duration_bars": 241.51
+          },
+          "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.0000    0.0000    0.0000     32868\n   NEUTRAL (0)     0.7128    1.0000    0.8323    163021\n  BUY_HOLD (1)     0.0000    0.0000    0.0000     32824\n\n      accuracy                         0.7128    228713\n     macro avg     0.2376    0.3333    0.2774    228713\n  weighted avg     0.5080    0.7128    0.5932    228713\n"
+        },
+        "rule_baseline": {
+          "model_name": "Rule-based (rd_value)",
+          "samples": 228713,
+          "macro_f1": 0.3513,
+          "per_class_f1": {
+            "-1": 0.1811,
+            "0": 0.7025,
+            "1": 0.1703
+          },
+          "predicted_distribution_pct": {
+            "-1": 18.57,
+            "0": 66.37,
+            "1": 15.06
+          },
+          "confusion_matrix": [
+            [
+              6823,
+              20365,
+              5680
+            ],
+            [
+              29400,
+              110579,
+              23042
+            ],
+            [
+              6242,
+              20855,
+              5727
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.0865,
+            "avg_state_duration_bars": 11.08
+          },
+          "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.1607    0.2076    0.1811     32868\n   NEUTRAL (0)     0.7285    0.6783    0.7025    163021\n  BUY_HOLD (1)     0.1662    0.1745    0.1703     32824\n\n      accuracy                         0.5384    228713\n     macro avg     0.3518    0.3535    0.3513    228713\n  weighted avg     0.5662    0.5384    0.5512    228713\n"
+        },
+        "lightgbm": {
+          "model_name": "LightGBM (5m)",
+          "samples": 228713,
+          "macro_f1": 0.4037,
+          "per_class_f1": {
+            "-1": 0.3417,
+            "0": 0.5276,
+            "1": 0.3417
+          },
+          "predicted_distribution_pct": {
+            "-1": 31.47,
+            "0": 35.03,
+            "1": 33.5
+          },
+          "confusion_matrix": [
+            [
+              17911,
+              7977,
+              6980
+            ],
+            [
+              47934,
+              64142,
+              50945
+            ],
+            [
+              6135,
+              7990,
+              18699
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.447,
+            "avg_state_duration_bars": 2.23
+          },
+          "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.2488    0.5449    0.3417     32868\n   NEUTRAL (0)     0.8007    0.3935    0.5276    163021\n  BUY_HOLD (1)     0.2440    0.5697    0.3417     32824\n\n      accuracy                         0.4405    228713\n     macro avg     0.4312    0.5027    0.4037    228713\n  weighted avg     0.6415    0.4405    0.4742    228713\n"
+        }
+      },
+      "top_5_features": {
+        "rd_diff_10": 2293,
+        "ret_10": 2139,
+        "vol_std_30": 1437,
+        "rd_diff_5": 1158,
+        "ret_5": 1118
+      }
+    },
+    "15m": {
+      "bar_minutes": 15,
+      "intervals_with_data": 545865,
+      "complete_bars": 543756,
+      "complete_share_pct": 99.61,
+      "labeled_rows": 417783,
+      "split_sizes": {
+        "train": 305799,
+        "val": 48214,
+        "test": 60430
+      },
+      "class_distribution_pct": {
+        "-1": 16.54,
+        "0": 68.93,
+        "1": 14.53
+      },
+      "status": "trained",
+      "reliable": true,
+      "test_dates_covered": [
+        "2026-10-24",
+        "2026-10-25",
+        "2026-10-26",
+        "2026-10-27"
+      ],
+      "model_path": "artifacts/model_lgbm_15m.joblib",
+      "best_iteration": 250,
+      "test_metrics": {
+        "majority_baseline": {
+          "model_name": "Majority (NEUTRAL)",
+          "samples": 60430,
+          "macro_f1": 0.2807,
+          "per_class_f1": {
+            "-1": 0.0,
+            "0": 0.8421,
+            "1": 0.0
+          },
+          "predicted_distribution_pct": {
+            "-1": 0.0,
+            "0": 100.0,
+            "1": 0.0
+          },
+          "confusion_matrix": [
+            [
+              0,
+              7378,
+              0
+            ],
+            [
+              0,
+              43948,
+              0
+            ],
+            [
+              0,
+              9104,
+              0
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.0,
+            "avg_state_duration_bars": 73.97
+          },
+          "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.0000    0.0000    0.0000      7378\n   NEUTRAL (0)     0.7273    1.0000    0.8421     43948\n  BUY_HOLD (1)     0.0000    0.0000    0.0000      9104\n\n      accuracy                         0.7273     60430\n     macro avg     0.2424    0.3333    0.2807     60430\n  weighted avg     0.5289    0.7273    0.6124     60430\n"
+        },
+        "rule_baseline": {
+          "model_name": "Rule-based (rd_value)",
+          "samples": 60430,
+          "macro_f1": 0.3398,
+          "per_class_f1": {
+            "-1": 0.132,
+            "0": 0.6992,
+            "1": 0.1882
+          },
+          "predicted_distribution_pct": {
+            "-1": 17.38,
+            "0": 64.45,
+            "1": 18.16
+          },
+          "confusion_matrix": [
+            [
+              1180,
+              4578,
+              1620
+            ],
+            [
+              7499,
+              28983,
+              7466
+            ],
+            [
+              1825,
+              5389,
+              1890
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.116,
+            "avg_state_duration_bars": 7.82
+          },
+          "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.1123    0.1599    0.1320      7378\n   NEUTRAL (0)     0.7441    0.6595    0.6992     43948\n  BUY_HOLD (1)     0.1722    0.2076    0.1882      9104\n\n      accuracy                         0.5304     60430\n     macro avg     0.3429    0.3423    0.3398     60430\n  weighted avg     0.5808    0.5304    0.5530     60430\n"
+        },
+        "lightgbm": {
+          "model_name": "LightGBM (15m)",
+          "samples": 60430,
+          "macro_f1": 0.3824,
+          "per_class_f1": {
+            "-1": 0.2626,
+            "0": 0.5729,
+            "1": 0.3118
+          },
+          "predicted_distribution_pct": {
+            "-1": 28.32,
+            "0": 39.6,
+            "1": 32.08
+          },
+          "confusion_matrix": [
+            [
+              3215,
+              1858,
+              2305
+            ],
+            [
+              11867,
+              19443,
+              12638
+            ],
+            [
+              2030,
+              2632,
+              4442
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.3811,
+            "avg_state_duration_bars": 2.57
+          },
+          "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.1879    0.4358    0.2626      7378\n   NEUTRAL (0)     0.8124    0.4424    0.5729     43948\n  BUY_HOLD (1)     0.2291    0.4879    0.3118      9104\n\n      accuracy                         0.4485     60430\n     macro avg     0.4098    0.4554    0.3824     60430\n  weighted avg     0.6483    0.4485    0.4956     60430\n"
+        }
+      },
+      "top_5_features": {
+        "vol_std_30": 1537,
+        "ret_10": 1502,
+        "rd_diff_10": 1467,
+        "rd_mean_30": 1231,
+        "rd_zscore_64": 981
+      }
+    },
+    "1h": {
+      "bar_minutes": 60,
+      "intervals_with_data": 136512,
+      "complete_bars": 134885,
+      "complete_share_pct": 98.81,
+      "labeled_rows": 40175,
+      "split_sizes": {
+        "train": 37885,
+        "val": 803,
+        "test": 1362
+      },
+      "class_distribution_pct": {
+        "-1": 15.83,
+        "0": 72.02,
+        "1": 12.15
+      },
+      "status": "trained",
+      "reliable": false,
+      "test_dates_covered": [
+        "2026-10-27"
+      ],
+      "model_path": "artifacts/model_lgbm_1h.joblib",
+      "best_iteration": 249,
+      "test_metrics": {
+        "majority_baseline": {
+          "model_name": "Majority (NEUTRAL)",
+          "samples": 1362,
+          "macro_f1": 0.248,
+          "per_class_f1": {
+            "-1": 0.0,
+            "0": 0.7441,
+            "1": 0.0
+          },
+          "predicted_distribution_pct": {
+            "-1": 0.0,
+            "0": 100.0,
+            "1": 0.0
+          },
+          "confusion_matrix": [
+            [
+              0,
+              46,
+              0
+            ],
+            [
+              0,
+              807,
+              0
+            ],
+            [
+              0,
+              509,
+              0
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.0,
+            "avg_state_duration_bars": 6.0
+          },
+          "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.0000    0.0000    0.0000        46\n   NEUTRAL (0)     0.5925    1.0000    0.7441       807\n  BUY_HOLD (1)     0.0000    0.0000    0.0000       509\n\n      accuracy                         0.5925      1362\n     macro avg     0.1975    0.3333    0.2480      1362\n  weighted avg     0.3511    0.5925    0.4409      1362\n"
+        },
+        "rule_baseline": {
+          "model_name": "Rule-based (rd_value)",
+          "samples": 1362,
+          "macro_f1": 0.3124,
+          "per_class_f1": {
+            "-1": 0.0803,
+            "0": 0.6118,
+            "1": 0.2452
+          },
+          "predicted_distribution_pct": {
+            "-1": 14.9,
+            "0": 65.57,
+            "1": 19.53
+          },
+          "confusion_matrix": [
+            [
+              10,
+              26,
+              10
+            ],
+            [
+              126,
+              520,
+              161
+            ],
+            [
+              67,
+              347,
+              95
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.2229,
+            "avg_state_duration_bars": 2.84
+          },
+          "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.0493    0.2174    0.0803        46\n   NEUTRAL (0)     0.5823    0.6444    0.6118       807\n  BUY_HOLD (1)     0.3571    0.1866    0.2452       509\n\n      accuracy                         0.4589      1362\n     macro avg     0.3296    0.3495    0.3124      1362\n  weighted avg     0.4802    0.4589    0.4568      1362\n"
+        },
+        "lightgbm": {
+          "model_name": "LightGBM (1h)",
+          "samples": 1362,
+          "macro_f1": 0.3214,
+          "per_class_f1": {
+            "-1": 0.0574,
+            "0": 0.5356,
+            "1": 0.3711
+          },
+          "predicted_distribution_pct": {
+            "-1": 32.45,
+            "0": 40.82,
+            "1": 26.73
+          },
+          "confusion_matrix": [
+            [
+              14,
+              22,
+              10
+            ],
+            [
+              250,
+              365,
+              192
+            ],
+            [
+              178,
+              169,
+              162
+            ]
+          ],
+          "dynamics": {
+            "switch_rate": 0.3436,
+            "avg_state_duration_bars": 2.21
+          },
+          "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.0317    0.3043    0.0574        46\n   NEUTRAL (0)     0.6565    0.4523    0.5356       807\n  BUY_HOLD (1)     0.4451    0.3183    0.3711       509\n\n      accuracy                         0.3972      1362\n     macro avg     0.3777    0.3583    0.3214      1362\n  weighted avg     0.5564    0.3972    0.4580      1362\n"
+        }
+      },
+      "top_5_features": {
+        "vol_std_30": 1587,
+        "rd_std_30": 1295,
+        "ret_63": 1247,
+        "rd_mean_30": 1246,
+        "vol_log_last": 1233
+      }
+    },
+    "4h": {
+      "bar_minutes": 240,
+      "intervals_with_data": 34151,
+      "complete_bars": 32584,
+      "complete_share_pct": 95.41,
+      "labeled_rows": 0,
+      "split_sizes": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "class_distribution_pct": {
+        "-1": 0.0,
+        "0": 0.0,
+        "1": 0.0
+      },
+      "status": "insufficient_data"
+    },
+    "1D": {
+      "bar_minutes": 1440,
+      "intervals_with_data": 5698,
+      "complete_bars": 4431,
+      "complete_share_pct": 77.76,
+      "labeled_rows": 0,
+      "split_sizes": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "class_distribution_pct": {
+        "-1": 0.0,
+        "0": 0.0,
+        "1": 0.0
+      },
+      "status": "insufficient_data"
+    }
+  }
+}
