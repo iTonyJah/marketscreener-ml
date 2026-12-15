@@ -84,3 +84,26 @@ python -m src.infer
 - `manifests/` — паспорта датасета (`dataset-manifest.json`), правил разметки (`label-definition.json`), схемы 29 признаков (`feature-schema.json`) и обученной модели (`model-manifest.json`, **Macro F1 = 0.4487** на отложенной тестовой выборке).
 - `reports/` — отчёт по аудиту данных (`data-audit.md`), оценка моделей (`evaluation.md`), карточка модели (`model-card.md`) и описание контракта инференса (`integration.md`).
 - `fixtures/sample_window_1m.json` — эталонный входной JSON-пакет `[64][6]` для проверки сервиса.
+
+## 6. Эксперименты определения разворота
+
+Протокол и результаты исследования на 5m сохранены в `reports/reversal-experiments/`, сводный вывод — в `reports/reversal-experiments/summary.md`. Отрицательные и смешанные результаты также включены в отчёты.
+
+Запуск всех экспериментов:
+
+```bash
+python -m experiments.reversal.run all
+```
+
+Отдельные этапы: `baseline`, `structure`, `divergence`, `exhaustion`, `mean_reversion`, `cusum`, `meta`, `candlesticks`.
+
+## 7. Детектор разворотов на 1m (Бонусная Часть 3)
+
+```bash
+python -m src.labels.build_reversal_labels
+python -m src.train_reversal
+python -m src.train_catboost_reversal  # сравнение с CatBoost
+python -m src.train_reversal_comparison  # XGBoost, ExtraTrees, SGD и candidate-CatBoost
+```
+
+Генератор создаёт метки смены устойчивых состояний `BUY_HOLD <-> SELL_HOLD` через deadband без `signal_barrier`. Отчёт с event-based Precision/Recall/F1, задержкой обнаружения и сравнением с базовыми детекторами сохраняется в `reports/reversal.md`.
