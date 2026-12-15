@@ -3,19 +3,31 @@ from pathlib import Path
 from typing import Optional
 import joblib
 import numpy as np
+import yaml
 
 from src.features.feature_builder import compute_features_from_window
 from src.service.validator import InferenceEnvelope, WindowValidator
 
 MODEL_PATH = Path("artifacts/model_lgbm_1m.joblib")
+CONFIG_PATH = Path("configs/config.yaml")
 LABEL_MAP = {-1: "SELL_HOLD", 0: "NEUTRAL", 1: "BUY_HOLD"}
 
 
 class DirectionInferenceService:
-    def __init__(self, model_path: Path = MODEL_PATH):
+    def __init__(self, model_path: Path = MODEL_PATH, config_path: Path = CONFIG_PATH):
         self.model_path = model_path
         self.bundle: Optional[dict] = None
         self.model_version = "0.1.0-stub"
+
+        # Загружаем порог уверенности из конфига
+        if config_path.exists():
+            cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+            self.confidence_threshold = float(
+                cfg.get("inference", {}).get("confidence_threshold", 0.55)
+            )
+        else:
+            self.confidence_threshold = 0.55
+
         if self.model_path.exists():
             self.bundle = joblib.load(self.model_path)
             self.model_version = self.bundle.get("model_version", "0.1.0-lgbm-1m")
@@ -29,24 +41,37 @@ class DirectionInferenceService:
                 "confidence": 1.0,
                 "probabilities": {"SELL_HOLD": 0.0, "NEUTRAL": 1.0, "BUY_HOLD": 0.0},
                 "price": last_close,
+                "reason": "MODEL_NOT_LOADED",
             }
 
         feat_vec = compute_features_from_window(features).reshape(1, -1).astype(np.float32)
         model = self.bundle["model"]
         probs = model.predict_proba(feat_vec)[0]  # порядок классов: [-1, 0, 1]
-        best_idx = int(np.argmax(probs))
+
+        # Каузальный фильтр уверенности
+        max_prob = float(np.max(probs))
+        best_idx = int(np.argmax(probs)) 
+        
+        if max_prob < self.confidence_threshold:
+            # Принудительно возвращаем NEUTRAL (индекс 1 в массиве probs соответствует классу 0)
+            best_idx = 1
+            reason = f"LOW_CONFIDENCE (max_prob={max_prob:.3f} < threshold={self.confidence_threshold})"
+        else:
+            reason = "CONFIDENCE_OK"       
+        
         state = int(self.bundle["classes"][best_idx])
 
         return {
             "direction_state": state,
             "direction_label": LABEL_MAP[state],
-            "confidence": round(float(probs[best_idx]), 4),
+            "confidence": round(max_prob, 4),
             "probabilities": {
                 "SELL_HOLD": round(float(probs[0]), 4),
                 "NEUTRAL": round(float(probs[1]), 4),
                 "BUY_HOLD": round(float(probs[2]), 4),
             },
             "price": last_close,
+            "reason": reason,
         }
 
 

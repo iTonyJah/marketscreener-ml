@@ -93,8 +93,12 @@ def apply_confidence_threshold(probs: np.ndarray, threshold: float) -> np.ndarra
 
 def apply_minimum_duration(preds: np.ndarray, min_duration: int) -> np.ndarray:
     """
-    Сглаживает предсказания: если состояние длится меньше min_duration баров,
-    заменяем его на предыдущее состояние.
+    ВНИМАНИЕ: НЕКАУЗАЛЬНАЯ ФУНКЦИЯ (ТОЛЬКО ДЛЯ ОФФЛАЙН-АНАЛИЗА).
+    Заглядывает в будущие бары (i + duration), поэтому НЕ ДОЛЖНА 
+    использоваться в production-инференсе (src/infer.py).
+    Оставлена только для исторического сравнения метрик в отчёте.
+    
+    В production используется ТОЛЬКО causal confidence threshold.
     """
     smoothed = preds.copy()
     
