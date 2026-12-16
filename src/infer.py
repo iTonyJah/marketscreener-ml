@@ -4,6 +4,7 @@ from typing import Optional
 import joblib
 import numpy as np
 
+from src.features.extended_features import compute_extended_from_window
 from src.features.feature_builder import compute_features_from_window
 from src.service.validator import InferenceEnvelope, WindowValidator
 
@@ -20,7 +21,7 @@ class DirectionInferenceService:
             self.bundle = joblib.load(self.model_path)
             self.model_version = self.bundle.get("model_version", "0.1.0-lgbm-1m")
 
-    def predict_window(self, features: np.ndarray) -> dict:
+    def predict_window(self, features: np.ndarray, window_end_ts: Optional[int] = None) -> dict:
         last_close = float(features[-1, 4])
         if self.bundle is None:
             return {
@@ -31,11 +32,20 @@ class DirectionInferenceService:
                 "price": last_close,
             }
 
-        feat_vec = compute_features_from_window(features).reshape(1, -1).astype(np.float32)
+        if self.bundle.get("feature_set") == "extended":
+            if window_end_ts is None:
+                raise ValueError("Для расширенной модели нужно время последнего бара окна")
+            feats = compute_extended_from_window(features, window_end_ts)
+            feat_vec = feats[self.bundle["feature_names"]].to_numpy().reshape(1, -1).astype(np.float32)
+        else:
+            feat_vec = compute_features_from_window(features).reshape(1, -1).astype(np.float32)
         model = self.bundle["model"]
         probs = model.predict_proba(feat_vec)[0]  # порядок классов: [-1, 0, 1]
         best_idx = int(np.argmax(probs))
         state = int(self.bundle["classes"][best_idx])
+        # Слабый сигнал BUY/SELL заменяем на NEUTRAL. У исходной модели порога нет (0.0)
+        if probs[best_idx] < self.bundle.get("threshold", 0.0):
+            state, best_idx = 0, 1
 
         return {
             "direction_state": state,
@@ -79,7 +89,7 @@ def run_inference(
             continue
 
         arr = np.asarray(item.features, dtype=np.float64)
-        pred = srv.predict_window(arr)
+        pred = srv.predict_window(arr, item.windowEndTimestamp)
         outputs.append({
             "symbol": item.symbol,
             "timeframe": envelope.timeframe,
