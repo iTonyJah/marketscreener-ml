@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.data.resample import BAR_MS, LOOKBACK_STEPS, build_online_window, resample_bars
+from src.data.resample import BAR_MS, LOOKBACK_STEPS, OnlineAggregator, build_online_window, resample_bars
 from src.features.feature_builder import FEATURE_NAMES, compute_features_for_df, compute_features_from_window
 from src.labels.build_labels import compute_labels_for_series
 
@@ -129,6 +129,63 @@ def test_online_window_warmup_and_gap():
     gapped = df.drop(index=range(50 * minutes + 1, 50 * minutes + 3))
     end = DAY0 + (LOOKBACK_STEPS + 20) * minutes * BAR_MS
     assert build_online_window(gapped, minutes, end) is None
+
+
+def feed(agg: OnlineAggregator, df: pd.DataFrame) -> None:
+    # Каждая минута приходит в момент своего закрытия
+    for row in df.to_dict("records"):
+        agg.add_minute(row, now_ms=row["timestamp"] + BAR_MS)
+
+
+def test_aggregator_restart_gives_same_windows(tmp_path):
+    minutes = 5
+    df = make_minutes((LOOKBACK_STEPS + 10) * minutes, seed=9)
+    # Останавливаемся в середине бара, чтобы проверить и незакрытый бар
+    stop = (LOOKBACK_STEPS - 1) * minutes + 2
+    whole = OnlineAggregator("TEST", minutes)
+    feed(whole, df.iloc[:stop])
+    assert whole.get_window(DAY0 + stop * BAR_MS) is None  # прогрев: 63 закрытых бара
+
+    path = tmp_path / "state.json"
+    whole.save_state(path)
+    restored = OnlineAggregator.load_state(path)
+    # После перезапуска источник может повторить последнюю минуту
+    repeated = df.iloc[stop - 1].to_dict()
+    assert restored.add_minute(repeated, now_ms=DAY0 + stop * BAR_MS) is False
+
+    ready = 0
+    for i in range(stop, len(df)):
+        now = DAY0 + (i + 1) * BAR_MS
+        for agg in (whole, restored):
+            assert agg.add_minute(df.iloc[i].to_dict(), now_ms=now)
+        expected = build_online_window(df, minutes, now)
+        a, b = whole.get_window(now), restored.get_window(now)
+        if expected is None:
+            assert a is None and b is None
+        else:
+            np.testing.assert_array_equal(a, expected)
+            np.testing.assert_array_equal(b, expected)
+            ready += 1
+    assert ready > 0
+    # Лишняя история не накапливается
+    assert len(restored._rows) <= (LOOKBACK_STEPS + 1) * minutes
+
+
+def test_aggregator_gap_and_unclosed_minute():
+    minutes = 5
+    n = (LOOKBACK_STEPS + 5) * minutes
+    df = make_minutes(n, seed=10)
+    end = DAY0 + n * BAR_MS
+    # Нет одной минуты последнего закрытого бара: старое окно отдавать нельзя
+    agg = OnlineAggregator("TEST", minutes)
+    feed(agg, df.drop(index=n - 2))
+    assert agg.get_window(end) is None
+    # Минута пришла с опозданием: окно снова полное
+    assert agg.add_minute(df.iloc[n - 2].to_dict(), now_ms=end)
+    assert agg.get_window(end) is not None
+    # Незакрытая минута не принимается
+    future = df.iloc[-1].to_dict() | {"timestamp": end}
+    assert agg.add_minute(future, now_ms=end + 30_000) is False
 
 
 def test_features_and_labels_respect_bar_size():

@@ -6,6 +6,9 @@
 # - бар доступен только после закрытия своей последней минуты (close_time);
 # - signal_barrier не читаем и не агрегируем.
 
+import json
+import os
+from pathlib import Path
 from typing import Dict, Optional
 
 import numpy as np
@@ -76,3 +79,85 @@ def build_online_window(minute_df: pd.DataFrame, minutes: int, now_ms: int) -> O
     if window["timestamp"].iloc[-1] - window["timestamp"].iloc[0] != (LOOKBACK_STEPS - 1) * minutes * BAR_MS:
         return None
     return window[INPUT_COLUMNS].to_numpy(dtype=np.float64)
+
+
+class OnlineAggregator:
+    """
+    Накопитель закрытых минут одного инструмента для онлайн-инференса на старшем таймфрейме.
+    Хранит только минуты, которые нужны для окна из 64 баров и текущего незакрытого бара.
+    Состояние можно сохранить в JSON и восстановить после перезапуска сервиса.
+    """
+
+    STATE_VERSION = 1
+
+    def __init__(self, symbol: str, minutes: int):
+        if minutes not in TIMEFRAMES.values():
+            raise ValueError(f"Неизвестная длина бара: {minutes} минут")
+        self.symbol = symbol
+        self.minutes = minutes
+        # timestamp -> значения в порядке INPUT_COLUMNS
+        self._rows: Dict[int, list] = {}
+
+    def add_minute(self, minute: dict, now_ms: int) -> bool:
+        """
+        Добавляет минутную свечу. Возвращает False, если минута еще не закрыта,
+        уже есть в накопителе или слишком старая для окна.
+        """
+        ts = int(minute["timestamp"])
+        values = [float(minute[col]) for col in INPUT_COLUMNS]
+        if ts % BAR_MS != 0 or not np.all(np.isfinite(values)):
+            raise ValueError(f"Некорректная минутная свеча: timestamp={ts}")
+        if ts + BAR_MS > now_ms or ts in self._rows:
+            return False
+        if self._rows and ts < self._oldest_needed(max(self._rows)):
+            return False
+        self._rows[ts] = values
+        oldest = self._oldest_needed(max(self._rows))
+        self._rows = {t: v for t, v in self._rows.items() if t >= oldest}
+        return True
+
+    def get_window(self, now_ms: int) -> Optional[np.ndarray]:
+        """
+        Возвращает окно (64, 6) из последних баров, закрытых к now_ms.
+        Возвращает None на прогреве и при разрыве. Если не хватает минут последнего
+        закрытого бара, тоже возвращает None: более старое окно уже не актуально.
+        """
+        tf_ms = self.minutes * BAR_MS
+        end = (now_ms // tf_ms) * tf_ms
+        start = end - LOOKBACK_STEPS * tf_ms
+        known = [ts for ts in sorted(self._rows) if start <= ts < end]
+        if len(known) != LOOKBACK_STEPS * self.minutes:
+            return None
+        minute_df = pd.DataFrame([self._rows[ts] for ts in known], columns=INPUT_COLUMNS)
+        minute_df["timestamp"] = known
+        minute_df["symbol"] = self.symbol
+        return build_online_window(minute_df, self.minutes, now_ms)
+
+    def save_state(self, path: Path) -> None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        state = {
+            "version": self.STATE_VERSION,
+            "symbol": self.symbol,
+            "minutes": self.minutes,
+            "columns": ["timestamp"] + INPUT_COLUMNS,
+            "rows": [[ts] + self._rows[ts] for ts in sorted(self._rows)],
+        }
+        # Пишем во временный файл и заменяем: сбой во время записи не испортит старое состояние
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+
+    @classmethod
+    def load_state(cls, path: Path) -> "OnlineAggregator":
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+        if state["version"] != cls.STATE_VERSION or state["columns"] != ["timestamp"] + INPUT_COLUMNS:
+            raise ValueError(f"Неподдерживаемый формат состояния: {path}")
+        agg = cls(state["symbol"], state["minutes"])
+        agg._rows = {int(row[0]): row[1:] for row in state["rows"]}
+        return agg
+
+    def _oldest_needed(self, last_ts: int) -> int:
+        # Бар с последней минутой может быть не закрыт, поэтому храним его и 64 бара до него
+        tf_ms = self.minutes * BAR_MS
+        return (last_ts // tf_ms) * tf_ms - LOOKBACK_STEPS * tf_ms
