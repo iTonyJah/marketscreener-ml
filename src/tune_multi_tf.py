@@ -9,6 +9,7 @@
 #    прогноз BUY/SELL заменяется на NEUTRAL (тот же фильтр, что в задаче 17).
 # 3. Конфигурацию и порог выбирает по Macro F1 на val. Test используется один раз, в конце.
 # 4. Для честного сравнения тот же подбор порога делает для 1m с базовой конфигурацией.
+# 5. Выбранные модели 5m и 15m сохраняет вместе с порогом в artifacts/.
 #
 # 1h не настраиваем: в val только около 800 строк, порог на такой выборке переобучится.
 
@@ -17,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+import joblib
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
@@ -24,8 +26,12 @@ import yaml
 from sklearn.metrics import f1_score
 
 from src.evaluate import evaluate_predictions
+from src.data.resample import BAR_MS
 from src.features.feature_builder import FEATURE_NAMES
+from src.train import sha256_file
 from src.train_multi_tf import (
+    ARTIFACTS_DIR,
+    CLASSES,
     CONFIG_PATH,
     MODEL_1M_MANIFEST,
     RAW_DIR,
@@ -111,6 +117,25 @@ def fit(params: dict, train: pd.DataFrame, val: pd.DataFrame, seed: int) -> lgb.
     return model
 
 
+def save_tuned_model(
+    model: lgb.LGBMClassifier, tf: str, config: str, thr: float, out_dir: Path = ARTIFACTS_DIR
+) -> dict:
+    """Сохраняет модель вместе с порогом. Исходный файл model_lgbm_<tf>.joblib не перезаписываем."""
+    path = out_dir / f"model_lgbm_{tf}_tuned.joblib"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump({
+        "model": model,
+        "feature_names": FEATURE_NAMES,
+        "classes": CLASSES,
+        "timeframe": tf,
+        "bar_ms": TUNED_TIMEFRAMES[tf] * BAR_MS,
+        "config": config,
+        "threshold": float(thr),
+        "model_version": f"0.2.0-lgbm-{tf}-tuned",
+    }, path)
+    return {"path": path.as_posix(), "sha256": sha256_file(path)}
+
+
 def tune_timeframe(tf: str, splits: Dict[str, pd.DataFrame], configs: List[str], seed: int) -> dict:
     train, val, test = splits["train"], splits["val"], splits["test"]
     y_val = val["target"].to_numpy()
@@ -147,12 +172,18 @@ def tune_timeframe(tf: str, splits: Dict[str, pd.DataFrame], configs: List[str],
     test_results["best_filtered"] = evaluate(
         best["config"], best["val_best_threshold"], f"{tf} {best['config']}, порог {best['val_best_threshold']}"
     )
-    return {
+    result = {
         "split_sizes": {k: int(len(v)) for k, v in splits.items()},
         "trials": trials,
         "selected": best,
         "test": test_results,
     }
+    # 1m здесь только для сравнения, ее модель не сохраняем
+    if tf in TUNED_TIMEFRAMES:
+        result["artifact"] = save_tuned_model(
+            models[best["config"]], tf, best["config"], best["val_best_threshold"]
+        )
+    return result
 
 
 def run() -> dict:
@@ -224,6 +255,12 @@ def write_report(manifest: dict) -> None:
             test_rows.append(line(f"`{tf}` исходная (`A_base`, без порога)", r["test"]["base_raw"]))
             test_rows.append(line(f"`{tf}` лучшая конфигурация `{sel['config']}`, без порога", r["test"]["best_raw"]))
         test_rows.append(line(f"`{tf}` `{sel['config']}` + порог {sel['val_best_threshold']}", r["test"]["best_filtered"]))
+
+    artifact_rows = [
+        f"| `{tf}` | `{res[tf]['artifact']['path']}` | {res[tf]['selected']['val_best_threshold']} | "
+        f"`{res[tf]['artifact']['sha256']}` |"
+        for tf in TUNED_TIMEFRAMES
+    ]
 
     reference = ref_1m["macro_f1"]
     filtered_1m = res["1m"]["test"]["best_filtered"]["macro_f1"]
@@ -303,6 +340,14 @@ def write_report(manifest: dict) -> None:
 - Перебор конфигураций небольшой (4 варианта). Более широкий поиск может дать еще прирост.
 - Порог выбран на 3 днях val. На других периодах оптимальный порог может отличаться.
 - `1h` не настраивался: в val около 800 строк, этого мало для выбора порога.
+
+## 7. Сохраненные модели
+Файл содержит модель, порядок признаков и порог уверенности. Файлы не хранятся в Git,
+их создает `python -m src.tune_multi_tf`.
+
+| Таймфрейм | Файл | Порог | SHA256 |
+| :--- | :--- | :---: | :--- |
+{chr(10).join(artifact_rows)}
 """
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(report, encoding="utf-8")

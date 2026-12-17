@@ -70,3 +70,24 @@ def test_confidence_threshold():
     thr, f1 = best_threshold(probs, np.array([0, 1, 0, -1]))
     assert 0.5 < thr <= 0.7
     assert f1 == 1.0
+
+
+def test_tuned_model_is_saved_with_threshold(tmp_path):
+    import joblib
+    import lightgbm as lgb
+
+    from src.train import sha256_file
+    from src.tune_multi_tf import save_tuned_model
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(300, len(FEATURE_NAMES)))
+    model = lgb.LGBMClassifier(n_estimators=3, verbose=-1).fit(X, rng.integers(0, 3, 300))
+    info = save_tuned_model(model, "5m", "A_base", 0.5, out_dir=tmp_path)
+
+    path = tmp_path / "model_lgbm_5m_tuned.joblib"
+    assert info == {"path": path.as_posix(), "sha256": sha256_file(path)}
+    bundle = joblib.load(path)
+    assert bundle["threshold"] == 0.5
+    assert bundle["timeframe"] == "5m" and bundle["bar_ms"] == 5 * BAR_MS
+    assert bundle["feature_names"] == FEATURE_NAMES
+    np.testing.assert_array_equal(bundle["model"].predict_proba(X), model.predict_proba(X))

@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-14T17:59:45.564590+00:00",
+  "generated_at_utc": "2026-12-17T08:12:40.813978+00:00",
   "selection": "config and threshold chosen by val Macro F1, test evaluated once",
   "thresholds_grid": [
     0.0,
@@ -192,6 +192,10 @@
             "avg_state_duration_bars": 2.88
           }
         }
+      },
+      "artifact": {
+        "path": "artifacts/model_lgbm_5m_tuned.joblib",
+        "sha256": "e7bd2f3529d46c5d62bcae90b0bb0814c670a839d7b51b0ef1089b28e4bda022"
       }
     },
     "15m": {
@@ -346,6 +350,10 @@
             "avg_state_duration_bars": 3.11
           }
         }
+      },
+      "artifact": {
+        "path": "artifacts/model_lgbm_15m_tuned.joblib",
+        "sha256": "8ca6c5edbcc7e49f9158705eabf72eee9ac16b6a0455f1a87ea72b84282c504f"
       }
     },
     "1m": {

@@ -133,6 +133,10 @@ python -m src.tune_multi_tf
 ```
 
 Результаты: `reports/multi-timeframe-tuning.md` и `manifests/multi-timeframe-tuning.json`.
+Выбранные модели вместе с порогом: `artifacts/model_lgbm_5m_tuned.joblib` и `artifacts/model_lgbm_15m_tuned.joblib`.
+
+Для онлайн-режима используйте `OnlineAggregator` из `src/data/resample.py`.
+Он копит закрытые минуты, отдает окно из 64 баров и сохраняет состояние в JSON (`save_state`, `load_state`).
 
 - `manifests/` — паспорта датасета (`dataset-manifest.json`), правил разметки (`label-definition.json`), схемы 29 признаков (`feature-schema.json`) и обученной модели (`model-manifest.json`, **Macro F1 = 0.4487** на отложенной тестовой выборке).
 - `reports/` — отчёт по аудиту данных (`data-audit.md`), оценка моделей (`evaluation.md`), карточка модели (`model-card.md`) и описание контракта инференса (`integration.md`).
