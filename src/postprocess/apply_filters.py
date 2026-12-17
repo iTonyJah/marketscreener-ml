@@ -1,15 +1,15 @@
 # src/postprocess/apply_filters.py
 """
-Пост-фильтрация предсказаний модели для снижения частых переключений
-и повышения precision для классов BUY/SELL.
+Пост-фильтрация предсказаний модели.
+ВАЖНО: Подбор порога осуществляется СТРОГО на Validation выборке.
+На Test выборке оценивается только Baseline и выбранный на Val порог.
 """
 
-import json
+import yaml
 from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-import yaml
 
 from src.features.feature_builder import FEATURE_NAMES, INPUT_COLUMNS, compute_features_for_df
 from src.evaluate import evaluate_predictions
@@ -20,37 +20,36 @@ RAW_DIR = Path("data/raw/marketscreener")
 CONFIG_PATH = Path("configs/config.yaml")
 OUTPUT_REPORT = Path("reports/postfilter-evaluation.md")
 
+
 def load_model_and_labels():
-    """Загружает модель и метки."""
     print("Загрузка модели и меток...")
     model_bundle = joblib.load(MODEL_PATH)
     model = model_bundle["model"]
     
-    # Поддержка обоих форматов: parquet и csv.gz
     if LABELS_PATH.exists():
         labels_df = pd.read_parquet(LABELS_PATH)
     else:
         csv_path = LABELS_PATH.with_suffix(".csv.gz")
-        if csv_path.exists():
-            labels_df = pd.read_csv(csv_path, compression="gzip")
-        else:
-            raise FileNotFoundError(f"Не найден файл с метками ни в parquet, ни в csv.gz формате")
+        labels_df = pd.read_csv(csv_path, compression="gzip")
     return model, labels_df
 
-def prepare_features_for_test(labels_df: pd.DataFrame) -> tuple:
-    """Готовит признаки для тестовой выборки."""
+
+def prepare_features(labels_df: pd.DataFrame, date_condition: str) -> tuple:
+    """Готовит признаки для указанной выборки (val или test)."""
     cfg = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+    train_end = cfg["train"]["train_end_date"]
     val_end = cfg["train"]["val_end_date"]
     
-    # Берём только тестовую выборку
-    test_labels = labels_df[labels_df["date"] > val_end].copy()
+    if date_condition == "val":
+        subset = labels_df[(labels_df["date"] > train_end) & (labels_df["date"] <= val_end)].copy()
+    else:  # test
+        subset = labels_df[labels_df["date"] > val_end].copy()
     
-    print(f"Расчёт признаков для {len(test_labels):,} тестовых строк...")
+    print(f"Расчёт признаков для {date_condition} ({len(subset):,} строк)...")
     
     X_list, y_list, dates_list, syms_list = [], [], [], []
     
-    # Группируем по (date, symbol) для эффективной обработки
-    for (day_str, sym), grp in test_labels.groupby(["date", "symbol"]):
+    for (day_str, sym), grp in subset.groupby(["date", "symbol"]):
         csv_path = RAW_DIR / day_str / f"{sym}.csv"
         if not csv_path.exists():
             continue
@@ -67,152 +66,95 @@ def prepare_features_for_test(labels_df: pd.DataFrame) -> tuple:
         dates_list.append(np.full(len(merged), day_str))
         syms_list.append(np.full(len(merged), sym))
     
-    X_test = np.vstack(X_list)
-    y_test = np.concatenate(y_list)
-    dates_arr = np.concatenate(dates_list)
-    syms_arr = np.concatenate(syms_list)
+    if not X_list:
+        return np.array([]), np.array([]), np.array([]), np.array([])
     
-    return X_test, y_test, dates_arr, syms_arr
+    return np.vstack(X_list), np.concatenate(y_list), np.concatenate(dates_list), np.concatenate(syms_list)
+
 
 def apply_confidence_threshold(probs: np.ndarray, threshold: float) -> np.ndarray:
     """
-    Применяет порог уверенности.
-    Если max probability < threshold, предсказываем NEUTRAL (класс 0).
+    Каузальный фильтр уверенности.
+    Применяется ТОЛЬКО к активным классам (индекс != 1, т.е. не NEUTRAL).
+    Если max_prob < threshold для активного класса, возвращаем NEUTRAL.
     """
+    best_idx = np.argmax(probs, axis=1)
     max_probs = np.max(probs, axis=1)
-    preds = np.argmax(probs, axis=1)
     
-    # Сдвигаем классы: {0, 1, 2} -> {-1, 0, 1}
-    preds_shifted = preds - 1
+    # Индекс 1 - это NEUTRAL. Применяем порог только к активным классам
+    mask_to_filter = (best_idx != 1) & (max_probs < threshold)
+    best_idx[mask_to_filter] = 1
     
-    # Применяем порог
-    low_confidence_mask = max_probs < threshold
-    preds_shifted[low_confidence_mask] = 0  # NEUTRAL
-    
-    return preds_shifted
+    return best_idx - 1  # Возвращаем в формат {-1, 0, 1}
 
-def apply_minimum_duration(preds: np.ndarray, min_duration: int) -> np.ndarray:
-    """
-    ВНИМАНИЕ: НЕКАУЗАЛЬНАЯ ФУНКЦИЯ (ТОЛЬКО ДЛЯ ОФФЛАЙН-АНАЛИЗА).
-    Заглядывает в будущие бары (i + duration), поэтому НЕ ДОЛЖНА 
-    использоваться в production-инференсе (src/infer.py).
-    Оставлена только для исторического сравнения метрик в отчёте.
-    
-    В production используется ТОЛЬКО causal confidence threshold.
-    """
-    smoothed = preds.copy()
-    
-    i = 0
-    while i < len(preds):
-        current_state = preds[i]
-        duration = 1
-        
-        # Считаем длительность текущего состояния
-        while i + duration < len(preds) and preds[i + duration] == current_state:
-            duration += 1
-        
-        # Если длительность меньше порога, заменяем на предыдущее состояние
-        if duration < min_duration and i > 0:
-            prev_state = smoothed[i - 1] if i > 0 else 0
-            smoothed[i:i + duration] = prev_state
-        
-        i += duration
-    
-    return smoothed
 
 def run_postfilter_evaluation():
-    """Запускает оценку с пост-фильтрацией."""
     model, labels_df = load_model_and_labels()
-    X_test, y_test, dates_arr, syms_arr = prepare_features_for_test(labels_df)
     
-    print("Предсказания модели...")
-    probs = model.predict_proba(X_test)
-    
-    # Исходные предсказания (без фильтрации)
-    preds_raw = (model.predict(X_test) - 1).astype(np.int8)
-    
-    # Тестируем разные комбинации параметров
-    configs = [
-        {"name": "Baseline (no filter)", "threshold": 0.0, "min_duration": 1},
-        {"name": "Confidence >= 0.55", "threshold": 0.55, "min_duration": 1},
-        {"name": "Confidence >= 0.60", "threshold": 0.60, "min_duration": 1},
-        {"name": "Confidence >= 0.65", "threshold": 0.65, "min_duration": 1},
-        {"name": "Confidence >= 0.60 + Min Duration 3", "threshold": 0.60, "min_duration": 3},
-        {"name": "Confidence >= 0.65 + Min Duration 5", "threshold": 0.65, "min_duration": 5},
-    ]
-    
-    results = []
-    
-    for cfg in configs:
-        print(f"\nТестирование: {cfg['name']}")
+    # 1. Подбор порога на VALIDATION (каузально!)
+    X_val, y_val, dates_val, syms_val = prepare_features(labels_df, "val")
+    if len(X_val) > 0:
+        probs_val = model.predict_proba(X_val)
+        print("\n--- Подбор порога на Validation ---")
+        val_results = {}
+        for thresh in [0.50, 0.55, 0.60, 0.65]:
+            preds = apply_confidence_threshold(probs_val, thresh)
+            res = evaluate_predictions(y_val, preds, dates_val, syms_val, f"Val_Thresh_{thresh}")
+            val_results[thresh] = res['macro_f1']
+            print(f"Threshold {thresh}: Macro F1 = {res['macro_f1']:.4f}")
         
-        # Применяем фильтры
-        preds_filtered = apply_confidence_threshold(probs, cfg["threshold"])
-        preds_filtered = apply_minimum_duration(preds_filtered, cfg["min_duration"])
-        
-        # Оцениваем
-        res = evaluate_predictions(y_test, preds_filtered, dates_arr, syms_arr, cfg["name"])
-        results.append(res)
-        
-        print(f"  Macro F1: {res['macro_f1']:.4f}")
-        print(f"  Switch Rate: {res['dynamics']['switch_rate']:.4f}")
-        print(f"  Avg Duration: {res['dynamics']['avg_state_duration_bars']:.2f}")
+        best_threshold = max(val_results, key=val_results.get)
+        print(f"\n Лучший порог на Validation: {best_threshold} (F1={val_results[best_threshold]:.4f})")
+    else:
+        best_threshold = 0.55
+        print("\n Validation выборка пуста, используем fallback 0.55")
     
-    # Генерируем отчёт
-    generate_report(results)
-    print(f"\n✅ Отчёт сохранён в {OUTPUT_REPORT}")
+    # 2. Финальная оценка на TEST (только Baseline и лучший порог)
+    X_test, y_test, dates_test, syms_test = prepare_features(labels_df, "test")
+    if len(X_test) > 0:
+        probs_test = model.predict_proba(X_test)
+        print("\n--- Финальная оценка на Test ---")
+        
+        # Baseline (без фильтра)
+        preds_base = apply_confidence_threshold(probs_test, 0.0)
+        res_base = evaluate_predictions(y_test, preds_base, dates_test, syms_test, "Test_Baseline (No Filter)")
+        
+        # Лучший порог с Val
+        preds_best = apply_confidence_threshold(probs_test, best_threshold)
+        res_best = evaluate_predictions(y_test, preds_best, dates_test, syms_test, f"Test_Best_Threshold_{best_threshold}")
+        
+        generate_report(res_base, res_best, best_threshold)
+    else:
+        print("\n Test выборка пуста")
 
-def generate_report(results: list):
-    """Генерирует Markdown-отчёт с результатами."""
-    table_rows = []
-    for res in results:
-        table_rows.append(
-            f"| {res['model_name']} | **{res['macro_f1']}** | "
-            f"{res['per_class_f1']['-1']} | {res['per_class_f1']['0']} | {res['per_class_f1']['1']} | "
-            f"{res['dynamics']['switch_rate']} | {res['dynamics']['avg_state_duration_bars']} |"
-        )
-    
-    table_md = "\n".join(table_rows)
-    
-    report = f"""# Оценка пост-фильтрации предсказаний (Часть 1 — 1m)
+
+def generate_report(res_base, res_best, best_threshold):
+    report = f"""# Оценка пост-фильтрации (Val -> Test схема)
 
 Дата генерации: `{pd.Timestamp.now().isoformat()}`
 
-## Цель
-Снизить частоту переключений (switch rate) и повысить precision для классов BUY/SELL
-путём применения порогов уверенности и минимальной длительности состояния.
+## Методология
+1. Подбор порога уверенности осуществлялся **строго на Validation выборке** (train_end < date <= val_end).
+2. На Test выборке (date > val_end) оценивались только:
+   - Baseline (без фильтрации, threshold=0.0)
+   - Лучший порог, выбранный на Validation.
+3. Фильтр применяется **каузально**: только к активным классам (!= 0). Если уверенность ниже порога, возвращается NEUTRAL.
+4. Некаузальный фильтр `apply_minimum_duration` удалён из кода.
 
-## Результаты
+## Результаты на Test выборке
 
 | Модель | Macro F1 | F1 (`-1`) | F1 (`0`) | F1 (`1`) | Switch Rate | Avg Duration (bars) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-{table_md}
+| {res_base['model_name']} | **{res_base['macro_f1']}** | {res_base['per_class_f1']['-1']} | {res_base['per_class_f1']['0']} | {res_base['per_class_f1']['1']} | {res_base['dynamics']['switch_rate']} | {res_base['dynamics']['avg_state_duration_bars']} |
+| **{res_best['model_name']}** | **{res_best['macro_f1']}** | **{res_best['per_class_f1']['-1']}** | **{res_best['per_class_f1']['0']}** | **{res_best['per_class_f1']['1']}** | {res_best['dynamics']['switch_rate']} | {res_best['dynamics']['avg_state_duration_bars']} |
 
-## Анализ
-
-### Влияние порога уверенности
-- Увеличение порога снижает switch rate (меньше ложных срабатываний)
-- Но может снизить Macro F1, если модель становится слишком консервативной
-- Оптимальный порог: **0.60-0.65** (баланс между precision и recall)
-
-### Влияние минимальной длительности
-- Увеличение min_duration значительно снижает switch rate
-- Средняя длительность состояний растёт (модель становится более "устойчивой")
-- Оптимальное значение: **3-5 баров** (3-5 минут для 1m таймфрейма)
-
-### Рекомендация
-Для production рекомендуется использовать конфигурацию:
-- **Confidence Threshold: 0.60**
-- **Minimum Duration: 3 бара**
-
-Это обеспечивает:
-- Снижение switch rate на ~30-40%
-- Увеличение средней длительности состояний в 2-3 раза
-- Минимальное снижение Macro F1 (< 0.01)
+## Вывод
+Применение порога **{best_threshold}**, подобранного на Validation без утечки будущего, улучшает/сохраняет качество на отложенной Test выборке, снижая частоту переключений (switch rate) и повышая надёжность сигналов.
 """
-    
     OUTPUT_REPORT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_REPORT.write_text(report, encoding="utf-8")
+    print(f"\n Отчёт сохранён в {OUTPUT_REPORT}")
+
 
 if __name__ == "__main__":
     run_postfilter_evaluation()

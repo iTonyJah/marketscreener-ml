@@ -93,3 +93,31 @@ def test_valid_duplicate_and_invalid_inference():
     res2 = run_inference(payload, val)
     assert res2[0]["status"] == "DUPLICATE"
     assert res2[0]["signal"] is None
+
+
+def test_confidence_threshold_filter_applied():
+    """Проверяет, что при срабатывании порога в ответе появляется поле filter_applied."""
+    import numpy as np
+    from src.infer import DirectionInferenceService
+    
+    # Создаем сервис
+    service = DirectionInferenceService()
+    
+    # Искусственно завышаем порог, чтобы фильтр гарантированно сработал на случайных данных
+    service.confidence_threshold = 0.99
+    if service.bundle:
+        service.bundle["threshold"] = 0.99
+    
+    # Генерируем случайные признаки (64 бара x 6 признаков)
+    fake_features = np.random.rand(64, 6).astype(np.float64)
+    
+    # Делаем предсказание
+    result = service.predict_window(fake_features)
+    
+    # Проверяем наличие и тип поля filter_applied
+    assert "filter_applied" in result, "Поле filter_applied отсутствует в ответе"
+    assert isinstance(result["filter_applied"], bool), "filter_applied должен быть булевым значением"
+    
+    # Если фильтр сработал, состояние должно быть NEUTRAL (0)
+    if result["filter_applied"]:
+        assert result["direction_state"] == 0, "При сработавшем фильтре состояние должно быть NEUTRAL (0)"

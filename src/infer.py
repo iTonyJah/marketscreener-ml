@@ -52,36 +52,40 @@ class DirectionInferenceService:
             feat_vec = feats[self.bundle["feature_names"]].to_numpy().reshape(1, -1).astype(np.float32)
         else:
             feat_vec = compute_features_from_window(features).reshape(1, -1).astype(np.float32)
+        
         model = self.bundle["model"]
         probs = model.predict_proba(feat_vec)[0]  # порядок классов: [-1, 0, 1]
 
         # Каузальный фильтр уверенности
-        max_prob = float(np.max(probs))
         best_idx = int(np.argmax(probs)) 
+        max_prob = float(probs[best_idx])
         
-        if max_prob < self.confidence_threshold:
-            # Принудительно возвращаем NEUTRAL (индекс 1 в массиве probs соответствует классу 0)
-            best_idx = 1
-            reason = f"LOW_CONFIDENCE (max_prob={max_prob:.3f} < threshold={self.confidence_threshold})"
-        else:
-            reason = "CONFIDENCE_OK"       
+        # Берем порог: из модели (если есть), иначе из конфига
+        threshold = float(self.bundle.get("threshold", self.confidence_threshold))
+    
+        filter_applied = False
+        final_idx = best_idx
         
-        state = int(self.bundle["classes"][best_idx])
-        # Слабый сигнал BUY/SELL заменяем на NEUTRAL. У исходной модели порога нет (0.0)
-        if probs[best_idx] < self.bundle.get("threshold", 0.0):
-            state, best_idx = 0, 1
+        # Применяем порог ТОЛЬКО к активным классам (индекс != 1, т.е. не NEUTRAL)
+        if best_idx != 1 and max_prob < threshold:
+            final_idx = 1  # Принудительно NEUTRAL
+            filter_applied = True
+        
+        state = int(self.bundle["classes"][final_idx])
+        # Confidence - это вероятность ИТОГОВОГО выбранного класса
+        final_confidence = float(probs[final_idx])
 
         return {
             "direction_state": state,
             "direction_label": LABEL_MAP[state],
-            "confidence": round(max_prob, 4),
+            "confidence": round(final_confidence, 4),
             "probabilities": {
                 "SELL_HOLD": round(float(probs[0]), 4),
                 "NEUTRAL": round(float(probs[1]), 4),
                 "BUY_HOLD": round(float(probs[2]), 4),
             },
             "price": last_close,
-            "reason": reason,
+            "filter_applied": filter_applied,
         }
 
 
