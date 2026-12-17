@@ -46,6 +46,19 @@ def test_ohlcv_aggregation():
     assert row["volume"] == pytest.approx(first["volume"].sum())
 
 
+def test_rd_aggregates():
+    df = make_minutes(30, seed=8)
+    bars = resample_bars(df, 15)
+    for i, row in bars.iterrows():
+        rd = df["rd_value"].iloc[i * 15:(i + 1) * 15]
+        assert row["rd_open"] == rd.iloc[0]
+        assert row["rd_high"] == rd.max()
+        assert row["rd_low"] == rd.min()
+        assert row["rd_close"] == rd.iloc[-1]
+    # rd_value остается закрытием индикатора, чтобы 29 признаков не изменились
+    pd.testing.assert_series_equal(bars["rd_value"], bars["rd_close"], check_names=False)
+
+
 def test_incomplete_bar_is_dropped():
     df = make_minutes(60)
     # Убираем одну минуту во втором 15-минутном интервале

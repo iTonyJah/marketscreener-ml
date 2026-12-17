@@ -18,6 +18,8 @@ LOOKBACK_STEPS = 64
 TIMEFRAMES: Dict[str, int] = {"5m": 5, "15m": 15, "1h": 60, "4h": 240, "1D": 1440}
 
 INPUT_COLUMNS = ["rd_value", "open", "high", "low", "close", "volume"]
+# Агрегаты индикатора внутри закрытого бара. В признаки модели они не входят.
+RD_COLUMNS = ["rd_open", "rd_high", "rd_low", "rd_close"]
 
 
 def resample_bars(df: pd.DataFrame, minutes: int) -> pd.DataFrame:
@@ -25,7 +27,8 @@ def resample_bars(df: pd.DataFrame, minutes: int) -> pd.DataFrame:
     Агрегирует минутные свечи одного инструмента в бары длиной minutes.
     Вход может охватывать несколько суток и содержать разрывы.
     Выход: timestamp (время открытия бара), close_time (время, когда бар закрыт и доступен),
-    symbol, rd_value, open, high, low, close, volume. В выход попадают только полные бары.
+    symbol, rd_value, open, high, low, close, volume, rd_open, rd_high, rd_low, rd_close.
+    rd_value равен rd_close: на нем построены 29 признаков. В выход попадают только полные бары.
     """
     tf_ms = minutes * BAR_MS
     work = (
@@ -42,16 +45,20 @@ def resample_bars(df: pd.DataFrame, minutes: int) -> pd.DataFrame:
         low=("low", "min"),
         close=("close", "last"),
         volume=("volume", "sum"),
-        # rd_value берем на последней минуте: это значение индикатора в момент закрытия бара
-        rd_value=("rd_value", "last"),
+        rd_open=("rd_value", "first"),
+        rd_high=("rd_value", "max"),
+        rd_low=("rd_value", "min"),
+        # Значение на последней минуте: это индикатор в момент закрытия бара
+        rd_close=("rd_value", "last"),
         n_minutes=("timestamp", "size"),
     )
     bars = bars[bars["n_minutes"] == minutes]
     bars.index.name = "timestamp"
     bars = bars.reset_index()
     bars["close_time"] = bars["timestamp"] + tf_ms
+    bars["rd_value"] = bars["rd_close"]
     bars["symbol"] = work["symbol"].iloc[0] if len(work) else None
-    return bars[["timestamp", "close_time", "symbol"] + INPUT_COLUMNS].reset_index(drop=True)
+    return bars[["timestamp", "close_time", "symbol"] + INPUT_COLUMNS + RD_COLUMNS].reset_index(drop=True)
 
 
 def build_online_window(minute_df: pd.DataFrame, minutes: int, now_ms: int) -> Optional[np.ndarray]:
