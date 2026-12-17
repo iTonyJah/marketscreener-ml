@@ -35,7 +35,7 @@ def load_labels() -> pd.DataFrame:
     if LABELS_PARQUET.exists():
         return pd.read_parquet(LABELS_PARQUET)
     if LABELS_CSV.exists():
-        return pd.read_csv(LABELS_CSV)
+        return pd.read_csv(LABELS_CSV, dtype={"symbol": str})
     raise FileNotFoundError("Не найден файл с метками в artifacts/labels/. Сначала запустите build_labels.py")
 
 
@@ -83,7 +83,7 @@ def run_training() -> None:
         if not csv_path.exists():
             continue
 
-        raw_df = pd.read_csv(csv_path, usecols=read_cols)
+        raw_df = pd.read_csv(csv_path, usecols=read_cols, dtype={"symbol": str})
         feat_df = compute_features_for_df(raw_df).dropna(subset=FEATURE_NAMES)
         merged = feat_df.merge(lbl_grp[["timestamp", "target"]], on="timestamp", how="inner")
         if merged.empty:

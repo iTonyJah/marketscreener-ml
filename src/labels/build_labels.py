@@ -23,6 +23,7 @@ def compute_labels_for_series(
     vol_multiplier: float = 0.8,
     min_return_pct: float = 0.0015,
     stability_ratio: float = 0.5,
+    bar_ms: int = BAR_MS,
 ) -> pd.DataFrame:
     """
     Рассчитывает таргеты direction-state (-1, 0, 1) для одного непрерывного суточного файла.
@@ -41,7 +42,7 @@ def compute_labels_for_series(
 
     # Проверка непрерывности: на всем отрезке [t .. t + H] разница времени должна быть ровно H * 60_000 мс
     ts_future = out["timestamp"].shift(-horizon_bars)
-    is_contiguous_future = (ts_future - out["timestamp"]) == (horizon_bars * BAR_MS)
+    is_contiguous_future = (ts_future - out["timestamp"]) == (horizon_bars * bar_ms)
 
     # Итоговая доходность через H баров: (close[t+H] - close[t]) / close[t]
     close_future = out["close"].shift(-horizon_bars)
@@ -67,7 +68,7 @@ def compute_labels_for_series(
     out["fwd_return"] = np.where(valid_mask, fwd_return, np.nan)
     out["deadband"] = deadband
     out["target"] = label
-    out["label_available_timestamp"] = np.where(valid_mask, out["timestamp"] + horizon_bars * BAR_MS, np.nan)
+    out["label_available_timestamp"] = np.where(valid_mask, out["timestamp"] + horizon_bars * bar_ms, np.nan)
     return out
 
 
@@ -87,7 +88,8 @@ def build_all_labels() -> None:
 
     for csv_path in csv_files:
         # Читаем ТОЛЬКО разрешённые колонки — гарантируем отсутствие доступа к signal_barrier
-        df = pd.read_csv(csv_path, usecols=ALLOWED_COLS)
+        # symbol читаем как строку: тикеры из одних цифр pandas иначе превращает в int
+        df = pd.read_csv(csv_path, usecols=ALLOWED_COLS, dtype={"symbol": str})
         labeled = compute_labels_for_series(
             df,
             horizon_bars=lcfg["horizon_bars"],
