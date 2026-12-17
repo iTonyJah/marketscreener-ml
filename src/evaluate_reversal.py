@@ -11,12 +11,29 @@ def probabilities_to_events(
     dates: np.ndarray,
     threshold: float,
     cooldown_bars: int,
+    directions: np.ndarray | None = None,
 ) -> pd.DataFrame:
+    probability_array = np.asarray(probabilities, dtype=np.float64)
+    direction_aware = probability_array.ndim == 2
+    if direction_aware:
+        if probability_array.shape[1] != 3:
+            raise ValueError(f"Expected three class probabilities, got {probability_array.shape}")
+        turn_down = probability_array[:, 0]
+        turn_up = probability_array[:, 2]
+        scores = np.maximum(turn_down, turn_up)
+        event_directions = np.where(turn_up >= turn_down, 1, -1)
+    else:
+        scores = probability_array
+        event_directions = (
+            np.zeros(len(scores), dtype=np.int8)
+            if directions is None else np.asarray(directions, dtype=np.int8)
+        )
     frame = pd.DataFrame({
         "timestamp": np.asarray(timestamps, dtype=np.int64),
         "symbol": np.asarray(symbols),
         "date": np.asarray(dates),
-        "probability": np.asarray(probabilities, dtype=np.float64),
+        "probability": scores,
+        "reversal_direction": event_directions,
     }).sort_values(["symbol", "date", "timestamp"])
     outputs = []
     for (symbol, date), group in frame.groupby(["symbol", "date"], sort=False):
@@ -33,10 +50,14 @@ def probabilities_to_events(
                     "symbol": symbol,
                     "date": date,
                     "probability": float(row.probability),
+                    "reversal_direction": int(row.reversal_direction),
                 })
                 last_emitted = row.timestamp
             previous_active = active
-    return pd.DataFrame(outputs, columns=["timestamp", "symbol", "date", "probability"])
+    return pd.DataFrame(
+        outputs,
+        columns=["timestamp", "symbol", "date", "probability", "reversal_direction"],
+    )
 
 
 def match_reversal_events(
@@ -45,6 +66,10 @@ def match_reversal_events(
     max_lag_bars: int,
 ) -> tuple[dict, pd.DataFrame]:
     matches = []
+    direction_aware = (
+        "reversal_direction" in predictions
+        and bool((predictions["reversal_direction"] != 0).any())
+    )
     event_groups = {
         symbol: group.sort_values("timestamp")
         for symbol, group in events.groupby("symbol", sort=False)
@@ -58,13 +83,26 @@ def match_reversal_events(
             continue
         prediction_group = prediction_groups[symbol]
         prediction_ts = prediction_group["timestamp"].to_numpy(dtype=np.int64)
+        prediction_directions = (
+            prediction_group["reversal_direction"].to_numpy(dtype=np.int8)
+            if "reversal_direction" in prediction_group else np.zeros(len(prediction_group), dtype=np.int8)
+        )
         used = np.zeros(len(prediction_group), dtype=bool)
         prediction_idx = 0
         for event in event_group.itertuples(index=False):
             while prediction_idx < len(prediction_group) and prediction_ts[prediction_idx] < event.timestamp:
                 prediction_idx += 1
             candidate = prediction_idx
-            while candidate < len(prediction_group) and used[candidate]:
+            while candidate < len(prediction_group):
+                lag = (prediction_ts[candidate] - event.timestamp) / BAR_MS
+                if lag > max_lag_bars:
+                    break
+                direction_matches = (
+                    not direction_aware
+                    or prediction_directions[candidate] == event.reversal_direction
+                )
+                if not used[candidate] and direction_matches:
+                    break
                 candidate += 1
             if candidate >= len(prediction_group):
                 break
@@ -98,6 +136,7 @@ def match_reversal_events(
         "precision": round(float(precision), 6),
         "recall": round(float(recall), 6),
         "f1": round(float(f1), 6),
+        "direction_aware": direction_aware,
         "lag_mean_bars": round(float(lag_values.mean()), 4) if tp else None,
         "lag_median_bars": round(float(np.median(lag_values)), 4) if tp else None,
         "lag_p90_bars": round(float(np.percentile(lag_values, 90)), 4) if tp else None,

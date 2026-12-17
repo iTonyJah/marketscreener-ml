@@ -339,6 +339,12 @@ def write_event_report(number: int, slug: str, title: str, hypothesis: str, rule
             all_m = split_results["splits"]["all"]["h2"]
             test_m = split_results["splits"]["test"]["h2"]
             lines.append(f"- **`{variant}`, {kind}:** {automatic_conclusion(all_m, test_m)}")
+    if slug == "divergence":
+        lines.extend([
+            "",
+            "## Риск пересчёта rd_value",
+            "Заказчик подтвердил пересчёт rd_value в v1. Метрики rd_divergence являются offline-результатами и не доказывают онлайн-качество. Сопоставимый 1m-контроль с RD и без RD: reports/reversal.md и reports/reversal-no-rd.md.",
+        ])
     lines.extend([
         "",
         "## Ограничения",

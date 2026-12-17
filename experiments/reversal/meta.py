@@ -280,7 +280,7 @@ def write_meta_report(results):
     lines.extend(["", "## Важность признаков", ""])
     for name, importance in results["model"]["top_features"].items():
         lines.append(f"- `{name}`: {importance}")
-    lines.extend(["", "## Вывод", results["conclusion"], "", "## Ограничения", "Test уже использовался в предыдущих свечных исследованиях. Необходимы новый период, калибровка вероятностей и портфельный backtest с комиссиями, проскальзыванием и запретом перекрывающихся позиций.", ""])
+    lines.extend(["", "## Вывод", results["conclusion"], "", "## Риск пересчёта rd_value", "rd_value пересчитывается в v1. Meta-результат и важность RD-признаков являются offline-исследованием и не доказывают онлайн-эффект. Сопоставимый 1m-контроль без RD: reports/reversal-no-rd.md.", "", "## Ограничения", "Test уже использовался в предыдущих свечных исследованиях. Необходимы новый период, калибровка вероятностей и портфельный backtest с комиссиями, проскальзыванием и запретом перекрывающихся позиций.", ""])
     path = REPORT_ROOT / "06-meta.md"
     path.write_text("\n".join(lines), encoding="utf-8")
     return path

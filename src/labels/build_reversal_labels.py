@@ -53,7 +53,9 @@ def compute_reversal_labels_for_series(
         label_valid[segment_start:segment_end] = valid
         prices = close[segment_start:segment_end]
         segment_length = len(segment)
+        last_confirmed_idx = None
         if segment_length < 2:
+            label_valid[segment_start:segment_end] = False
             segment_start = segment_end
             continue
 
@@ -88,6 +90,7 @@ def compute_reversal_labels_for_series(
                     global_event_idx = segment_start + extreme_idx
                     global_confirmation_idx = segment_start + local_idx
                     event_count += 1
+                    last_confirmed_idx = local_idx
                     reversal[global_event_idx] = 1
                     direction[global_event_idx] = -1
                     available[global_event_idx] = timestamps[global_confirmation_idx]
@@ -105,6 +108,7 @@ def compute_reversal_labels_for_series(
                     global_event_idx = segment_start + extreme_idx
                     global_confirmation_idx = segment_start + local_idx
                     event_count += 1
+                    last_confirmed_idx = local_idx
                     reversal[global_event_idx] = 1
                     direction[global_event_idx] = 1
                     available[global_event_idx] = timestamps[global_confirmation_idx]
@@ -114,6 +118,8 @@ def compute_reversal_labels_for_series(
                     extreme = price
                     extreme_idx = local_idx
                     last_switch = local_idx
+        tail_start = 0 if last_confirmed_idx is None else last_confirmed_idx + 1
+        label_valid[segment_start + tail_start:segment_end] = False
         segment_start = segment_end
 
     result = work.copy()
@@ -188,6 +194,8 @@ def build_all_reversal_labels() -> None:
             "cross_day_stitching": False,
             "cross_gap_stitching": False,
             "offline_label_availability_recorded": True,
+            "unconfirmed_tail_policy": "exclude bars after the last confirmed reversal; exclude the whole segment if no reversal was confirmed",
+            "unconfirmed_tail_assigned_no_turn": False,
         },
         "evaluation": {
             "max_detection_lag_bars": reversal_cfg["max_detection_lag_bars"],

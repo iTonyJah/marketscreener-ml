@@ -102,7 +102,9 @@ python -m experiments.reversal.run all
 ```bash
 python -m src.labels.build_reversal_labels
 python -m src.train_reversal
-python -m src.train_catboost_reversal  # сравнение с CatBoost
+python -m src.train_reversal --exclude-rd  # сопоставимый прогон без rd_*
+python -m src.infer_reversal
+python -m src.train_catboost_reversal  # историческое бинарное сравнение с CatBoost
 python -m src.train_reversal_comparison  # XGBoost, ExtraTrees, SGD и candidate-CatBoost
 ```
 

@@ -1,7 +1,12 @@
 import numpy as np
 import pandas as pd
 
-from src.features.reversal_features import REVERSAL_FEATURE_NAMES, compute_reversal_features_for_df
+from src.features.reversal_features import (
+    INPUT_COLUMNS,
+    REVERSAL_FEATURE_NAMES,
+    compute_reversal_features_for_df,
+    compute_reversal_features_from_window,
+)
 from src.labels.build_reversal_labels import compute_reversal_labels_for_series
 
 
@@ -27,6 +32,7 @@ def test_deadband_reversal_labels_record_extreme_and_confirmation():
     assert events.index.tolist() == [6, 8]
     assert (events["label_available_timestamp"] > events["timestamp"]).all()
     assert events["confirmation_lag_bars"].tolist() == [1, 1]
+    assert not result.loc[10:, "label_valid"].any()
     np.testing.assert_array_equal(
         events["label_available_timestamp"] - events["timestamp"],
         events["confirmation_lag_bars"] * 60_000,
@@ -43,7 +49,7 @@ def test_reversal_labeling_resets_at_time_gap():
         min_state_bars=2,
     )
     assert result["reversal"].sum() == 0
-    assert not result.loc[6, "label_valid"]
+    assert not result["label_valid"].any()
 
 
 
@@ -64,6 +70,26 @@ def test_reversal_features_do_not_use_future_bars():
     np.testing.assert_allclose(
         original.loc[70, REVERSAL_FEATURE_NAMES].to_numpy(dtype=float),
         modified.loc[70, REVERSAL_FEATURE_NAMES].to_numpy(dtype=float),
+        rtol=1e-12,
+        atol=1e-12,
+    )
+
+
+
+def test_reversal_online_offline_feature_parity():
+    close = 100 + np.cumsum(np.linspace(0.01, 0.8, 80))
+    df = price_frame(close)
+    df["open"] = df["close"].shift(1).fillna(df["close"])
+    df["high"] = df[["open", "close"]].max(axis=1) + 0.1
+    df["low"] = df[["open", "close"]].min(axis=1) - 0.1
+    df["volume"] = 100 + np.arange(len(df))
+    df["rd_value"] = np.linspace(-2, 2, len(df))
+    offline = compute_reversal_features_for_df(df)
+    window = df.iloc[7:71][INPUT_COLUMNS].to_numpy(dtype=np.float64)
+    online = compute_reversal_features_from_window(window)
+    np.testing.assert_allclose(
+        online,
+        offline.loc[70, REVERSAL_FEATURE_NAMES].to_numpy(dtype=np.float64),
         rtol=1e-12,
         atol=1e-12,
     )

@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -18,10 +19,14 @@ RAW_DIR = Path("data/raw/marketscreener")
 LABELS_PATH = Path("artifacts/labels/reversal_labels_1m.csv.gz")
 CONFIG_PATH = Path("configs/config.yaml")
 MODEL_PATH = Path("artifacts/reversal_lgbm_1m.joblib")
+NO_RD_MODEL_PATH = Path("artifacts/reversal_lgbm_1m_no_rd.joblib")
 MANIFEST_PATH = Path("manifests/reversal-model-manifest.json")
+NO_RD_MANIFEST_PATH = Path("manifests/reversal-model-no-rd-manifest.json")
 REPORT_PATH = Path("reports/reversal.md")
+NO_RD_REPORT_PATH = Path("reports/reversal-no-rd.md")
 ALL_FEATURES = FEATURE_NAMES + REVERSAL_FEATURE_NAMES
-MODEL_VERSION = "0.1.0-reversal-lgbm-1m"
+MODEL_VERSION = "0.2.0-reversal-lgbm-1m-3class"
+CLASS_NAMES = ["TURN_DOWN", "NO_TURN", "TURN_UP"]
 
 
 def sha256_file(path: Path) -> str:
@@ -32,7 +37,17 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def build_datasets(cfg: dict) -> dict:
+def selected_features(exclude_rd: bool = False) -> list[str]:
+    if not exclude_rd:
+        return ALL_FEATURES.copy()
+    return [
+        name for name in ALL_FEATURES
+        if not name.startswith("rd_") and not name.startswith("reversal_rd_")
+    ]
+
+
+def build_datasets(cfg: dict, feature_names: list[str] | None = None) -> dict:
+    feature_names = feature_names or ALL_FEATURES
     train_cfg = cfg["train"]
     train_end = train_cfg["train_end_date"]
     val_end = train_cfg["val_end_date"]
@@ -55,12 +70,11 @@ def build_datasets(cfg: dict) -> dict:
         (date, symbol): group
         for (date, symbol), group in needed.groupby(["date", "symbol"], sort=False)
     }
-    parts = {
-        split: {key: [] for key in (
-            "X", "y", "timestamps", "dates", "symbols", "directions", "rule", "confirmation_lags"
-        )}
-        for split in ("train", "validation", "test")
-    }
+    keys = (
+        "X", "y", "target", "timestamps", "dates", "symbols", "directions",
+        "rule", "rule_directions", "confirmation_lags",
+    )
+    parts = {split: {key: [] for key in keys} for split in ("train", "validation", "test")}
     label_columns = ["timestamp", "reversal", "reversal_direction", "confirmation_lag_bars", "label_valid"]
     read_columns = ["timestamp", "symbol"] + INPUT_COLUMNS
 
@@ -73,20 +87,21 @@ def build_datasets(cfg: dict) -> dict:
         extra = compute_reversal_features_for_df(raw)
         features = pd.concat([base, extra[REVERSAL_FEATURE_NAMES]], axis=1)
         merged = features.merge(label_group[label_columns], on="timestamp", how="inner")
-        merged = merged[merged["label_valid"]].dropna(subset=ALL_FEATURES)
+        merged = merged[merged["label_valid"]].dropna(subset=feature_names)
         if merged.empty:
             continue
         split = "train" if date <= train_end else "validation" if date <= val_end else "test"
-        parts[split]["X"].append(merged[ALL_FEATURES].to_numpy(dtype=np.float32))
+        parts[split]["X"].append(merged[feature_names].to_numpy(dtype=np.float32))
         parts[split]["y"].append(merged["reversal"].to_numpy(dtype=np.int8))
+        parts[split]["target"].append((merged["reversal_direction"] + 1).to_numpy(dtype=np.int8))
         parts[split]["timestamps"].append(merged["timestamp"].to_numpy(dtype=np.int64))
         parts[split]["dates"].append(np.full(len(merged), date))
         parts[split]["symbols"].append(np.full(len(merged), symbol))
         parts[split]["directions"].append(merged["reversal_direction"].to_numpy(dtype=np.int8))
-        rule = (
-            (merged["reversal_rd_divergence_bull"] + merged["reversal_rd_divergence_bear"]) > 0
-        ).to_numpy(dtype=np.float64)
-        parts[split]["rule"].append(rule)
+        bull = merged["reversal_rd_divergence_bull"].to_numpy(dtype=np.float64)
+        bear = merged["reversal_rd_divergence_bear"].to_numpy(dtype=np.float64)
+        parts[split]["rule"].append(((bull + bear) > 0).astype(np.float64))
+        parts[split]["rule_directions"].append(np.where(bull > 0, 1, -1).astype(np.int8))
         parts[split]["confirmation_lags"].append(
             merged["confirmation_lag_bars"].to_numpy(dtype=np.float64)
         )
@@ -109,7 +124,7 @@ def build_datasets(cfg: dict) -> dict:
 
 
 def event_frame(dataset: dict) -> pd.DataFrame:
-    mask = dataset["y"] == 1
+    mask = dataset["target"] != 1
     return pd.DataFrame({
         "timestamp": dataset["timestamps"][mask],
         "symbol": dataset["symbols"][mask],
@@ -136,13 +151,32 @@ def periodic_events(dataset: dict, period_bars: int) -> pd.DataFrame:
 
 
 def per_bar_metrics(y_true: np.ndarray, probabilities: np.ndarray, threshold: float) -> dict:
-    predicted = probabilities >= threshold
+    probabilities = np.asarray(probabilities)
+    if probabilities.ndim == 1:
+        predicted = probabilities >= threshold
+        return {
+            "precision": round(float(precision_score(y_true, predicted, zero_division=0)), 6),
+            "recall": round(float(recall_score(y_true, predicted, zero_division=0)), 6),
+            "f1": round(float(f1_score(y_true, predicted, zero_division=0)), 6),
+            "positive_predictions": int(predicted.sum()),
+            "actual_positives": int(y_true.sum()),
+        }
+    predicted = probabilities.argmax(axis=1)
+    per_precision = precision_score(y_true, predicted, labels=[0, 1, 2], average=None, zero_division=0)
+    per_recall = recall_score(y_true, predicted, labels=[0, 1, 2], average=None, zero_division=0)
+    per_f1 = f1_score(y_true, predicted, labels=[0, 1, 2], average=None, zero_division=0)
     return {
-        "precision": round(float(precision_score(y_true, predicted, zero_division=0)), 6),
-        "recall": round(float(recall_score(y_true, predicted, zero_division=0)), 6),
-        "f1": round(float(f1_score(y_true, predicted, zero_division=0)), 6),
-        "positive_predictions": int(predicted.sum()),
-        "actual_positives": int(y_true.sum()),
+        "macro_precision": round(float(precision_score(y_true, predicted, labels=[0, 1, 2], average="macro", zero_division=0)), 6),
+        "macro_recall": round(float(recall_score(y_true, predicted, labels=[0, 1, 2], average="macro", zero_division=0)), 6),
+        "macro_f1": round(float(f1_score(y_true, predicted, labels=[0, 1, 2], average="macro", zero_division=0)), 6),
+        "per_class": {
+            CLASS_NAMES[index]: {
+                "precision": round(float(per_precision[index]), 6),
+                "recall": round(float(per_recall[index]), 6),
+                "f1": round(float(per_f1[index]), 6),
+            }
+            for index in range(3)
+        },
     }
 
 
@@ -152,6 +186,7 @@ def evaluate_probabilities(
     threshold: float,
     max_lag: int,
     cooldown: int,
+    directions: np.ndarray | None = None,
 ) -> tuple[dict, pd.DataFrame]:
     predictions = probabilities_to_events(
         probabilities,
@@ -160,6 +195,7 @@ def evaluate_probabilities(
         dataset["dates"],
         threshold,
         cooldown,
+        directions=directions,
     )
     return match_reversal_events(event_frame(dataset), predictions, max_lag)
 
@@ -170,18 +206,20 @@ def format_lag(metrics: dict) -> str:
     return f"{metrics['lag_median_bars']} / {metrics['lag_p90_bars']}"
 
 
-def run_reversal_training() -> None:
+def run_reversal_training(exclude_rd: bool = False) -> None:
     cfg = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
     reversal_cfg = cfg["reversal"]
     max_lag = int(reversal_cfg["max_detection_lag_bars"])
     cooldown = int(reversal_cfg["prediction_cooldown_bars"])
-    datasets = build_datasets(cfg)
+    feature_names = selected_features(exclude_rd)
+    datasets = build_datasets(cfg, feature_names)
     train = datasets["train"]
     validation = datasets["validation"]
     test = datasets["test"]
 
     model = lgb.LGBMClassifier(
-        objective="binary",
+        objective="multiclass",
+        num_class=3,
         n_estimators=300,
         learning_rate=0.03,
         num_leaves=31,
@@ -194,46 +232,48 @@ def run_reversal_training() -> None:
         verbose=-1,
     )
     model.fit(
-        train["X"], train["y"],
-        eval_X=validation["X"], eval_y=validation["y"],
-        eval_metric="binary_logloss",
+        train["X"], train["target"],
+        eval_X=validation["X"], eval_y=validation["target"],
+        eval_metric="multi_logloss",
         callbacks=[lgb.early_stopping(30, verbose=False)],
     )
-    validation_probabilities = model.predict_proba(validation["X"])[:, 1]
-    test_probabilities = model.predict_proba(test["X"])[:, 1]
+    validation_probabilities = model.predict_proba(validation["X"])
+    test_probabilities = model.predict_proba(test["X"])
 
     threshold_results = {}
     threshold_grid = [0.01, 0.025, 0.05, 0.075] + [round(value, 1) for value in np.arange(0.1, 0.91, 0.1)]
     for threshold in threshold_grid:
-        threshold = float(threshold)
         metrics, _ = evaluate_probabilities(
-            validation, validation_probabilities, threshold, max_lag, cooldown
+            validation, validation_probabilities, float(threshold), max_lag, cooldown
         )
-        threshold_results[str(threshold)] = metrics
+        threshold_results[str(float(threshold))] = metrics
         print(
             f"threshold={threshold:g}: val F1={metrics['f1']:.4f}, "
-            f"P={metrics['precision']:.4f}, R={metrics['recall']:.4f}"
+            f"P={metrics['precision']:.4f}, R={metrics['recall']:.4f}",
+            flush=True,
         )
-    selected_threshold = max(
+    selected_threshold = float(max(
         threshold_results,
-        key=lambda value: (
-            threshold_results[value]["f1"],
-            threshold_results[value]["precision"],
-        ),
-    )
-    selected_threshold = float(selected_threshold)
+        key=lambda value: (threshold_results[value]["f1"], threshold_results[value]["precision"]),
+    ))
     validation_metrics, _ = evaluate_probabilities(
         validation, validation_probabilities, selected_threshold, max_lag, cooldown
     )
-    test_metrics, test_matches = evaluate_probabilities(
+    test_metrics, _ = evaluate_probabilities(
         test, test_probabilities, selected_threshold, max_lag, cooldown
     )
-    rule_validation, _ = evaluate_probabilities(
-        validation, validation["rule"], 0.5, max_lag, cooldown
-    )
-    rule_test, _ = evaluate_probabilities(
-        test, test["rule"], 0.5, max_lag, cooldown
-    )
+    if exclude_rd:
+        rule_validation = None
+        rule_test = None
+    else:
+        rule_validation, _ = evaluate_probabilities(
+            validation, validation["rule"], 0.5, max_lag, cooldown,
+            directions=validation["rule_directions"],
+        )
+        rule_test, _ = evaluate_probabilities(
+            test, test["rule"], 0.5, max_lag, cooldown,
+            directions=test["rule_directions"],
+        )
     periodic_validation, _ = match_reversal_events(
         event_frame(validation), periodic_events(validation, cooldown), max_lag
     )
@@ -242,50 +282,52 @@ def run_reversal_training() -> None:
     )
     f1_gain = test_metrics["f1"] - periodic_test["f1"]
     if f1_gain > 0:
-        comparison_conclusion = (
-            f"LightGBM превзошёл periodic_10 на {f1_gain:.4f} F1. "
-            "Преимущество требует подтверждения на новом периоде."
-        )
+        comparison_conclusion = f"LightGBM превзошёл periodic_10 на {f1_gain:.4f} F1. Преимущество требует подтверждения на новом периоде."
     else:
-        comparison_conclusion = (
-            f"LightGBM уступил periodic_10 на {abs(f1_gain):.4f} F1. "
-            "Практическая ценность модели в текущей конфигурации не подтверждена. "
-            "Отрицательный результат сохранён; rd_divergence имеет более высокую Precision, "
-            "но существенно меньший Recall."
-        )
+        comparison_conclusion = f"LightGBM уступил periodic_10 на {abs(f1_gain):.4f} F1. Преимущество над тривиальным бейзлайном не подтверждено; отрицательный результат сохранён."
 
-    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    model_path = NO_RD_MODEL_PATH if exclude_rd else MODEL_PATH
+    manifest_path = NO_RD_MANIFEST_PATH if exclude_rd else MANIFEST_PATH
+    report_path = NO_RD_REPORT_PATH if exclude_rd else REPORT_PATH
+    model_version = MODEL_VERSION + ("-no-rd" if exclude_rd else "")
+    model_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump({
         "model": model,
-        "feature_names": ALL_FEATURES,
-        "model_version": MODEL_VERSION,
+        "feature_names": feature_names,
+        "classes": [-1, 0, 1],
+        "class_names": CLASS_NAMES,
+        "model_version": model_version,
         "threshold": selected_threshold,
         "max_detection_lag_bars": max_lag,
         "prediction_cooldown_bars": cooldown,
-    }, MODEL_PATH)
+        "exclude_rd": exclude_rd,
+    }, model_path)
     importances = dict(sorted(
-        zip(ALL_FEATURES, [int(value) for value in model.feature_importances_]),
+        zip(feature_names, [int(value) for value in model.feature_importances_]),
         key=lambda item: item[1], reverse=True,
     ))
     test_events = event_frame(test)
     natural_lags = test_events["confirmation_lag_bars"].to_numpy(dtype=np.float64)
+    label_manifest = json.loads(Path("manifests/reversal-label-definition.json").read_text(encoding="utf-8"))
+    per_bar_validation = per_bar_metrics(validation["target"], validation_probabilities, selected_threshold)
+    per_bar_test = per_bar_metrics(test["target"], test_probabilities, selected_threshold)
     manifest = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "model_version": MODEL_VERSION,
-        "algorithm": "LightGBM binary event detector",
+        "model_version": model_version,
+        "algorithm": "LightGBM multiclass direction-aware reversal detector",
         "timeframe": "1m",
-        "feature_names": ALL_FEATURES,
-        "num_features": len(ALL_FEATURES),
+        "classes": {"-1": "TURN_DOWN", "0": "NO_TURN", "1": "TURN_UP"},
+        "probability_order": CLASS_NAMES,
+        "exclude_rd": exclude_rd,
+        "feature_names": feature_names,
+        "num_features": len(feature_names),
         "split": {
-            split: {
-                "rows": int(len(datasets[split]["y"])),
-                "events": int(datasets[split]["y"].sum()),
-            }
+            split: {"rows": int(len(datasets[split]["y"])), "events": int(datasets[split]["y"].sum())}
             for split in datasets
         },
         "selection": {
             "threshold": selected_threshold,
-            "criterion": "maximum event F1 on validation",
+            "criterion": "maximum direction-aware event F1 on validation",
             "max_detection_lag_bars": max_lag,
             "prediction_cooldown_bars": cooldown,
             "validation_thresholds": threshold_results,
@@ -293,18 +335,12 @@ def run_reversal_training() -> None:
         "event_metrics": {
             "validation_lightgbm": validation_metrics,
             "test_lightgbm": test_metrics,
-            "validation_rd_divergence": rule_validation,
-            "test_rd_divergence": rule_test,
             "validation_periodic": periodic_validation,
             "test_periodic": periodic_test,
         },
         "per_bar_metrics": {
-            "validation_lightgbm": per_bar_metrics(
-                validation["y"], validation_probabilities, selected_threshold
-            ),
-            "test_lightgbm": per_bar_metrics(
-                test["y"], test_probabilities, selected_threshold
-            ),
+            "validation_lightgbm": per_bar_validation,
+            "test_lightgbm": per_bar_test,
         },
         "comparison_with_periodic": {
             "test_f1_gain": round(float(f1_gain), 6),
@@ -315,101 +351,138 @@ def run_reversal_training() -> None:
             "median_bars": round(float(np.median(natural_lags)), 4),
             "p90_bars": round(float(np.percentile(natural_lags, 90)), 4),
         },
-        "artifact": {
-            "path": str(MODEL_PATH.as_posix()),
-            "sha256": sha256_file(MODEL_PATH),
+        "rd_recalculation_risk": "rd_value is recalculated in dataset v1; RD-based offline metrics do not prove online quality",
+        "inference": {
+            "path": "src/infer_reversal.py",
+            "window_shape": [64, 6],
+            "statuses": ["OK", "WARMUP", "STALE", "INVALID", "DUPLICATE"],
+            "feature_parity_test": "tests/test_reversal_labels.py::test_reversal_online_offline_feature_parity",
+            "boundary_test": "tests/test_reversal_inference.py",
         },
-        "labels": {
-            "path": str(LABELS_PATH.as_posix()),
-            "sha256": sha256_file(LABELS_PATH),
-        },
+        "artifact": {"path": str(model_path.as_posix()), "sha256": sha256_file(model_path)},
+        "labels": {"path": str(LABELS_PATH.as_posix()), "sha256": sha256_file(LABELS_PATH)},
         "top_15_features_by_split_importance": dict(list(importances.items())[:15]),
     }
-    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
-    MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not exclude_rd:
+        manifest["event_metrics"]["validation_rd_divergence"] = rule_validation
+        manifest["event_metrics"]["test_rd_divergence"] = rule_test
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    report = f"""# Детекция разворота тренда (reversal) на 1m
+    variant = "без rd_*" if exclude_rd else "с rd_*"
+    rule_section = ""
+    if rule_test is not None:
+        rule_section = f"""
+## 5. Направленный бейзлайн rd_value-дивергенции
 
-## 1. Задача и разметка
+| Сплит | Precision | Recall | F1 | Lag median / p90 |
+|---|---:|---:|---:|---:|
+| Validation | {rule_validation['precision']:.4f} | {rule_validation['recall']:.4f} | {rule_validation['f1']:.4f} | {format_lag(rule_validation)} |
+| Test | {rule_test['precision']:.4f} | {rule_test['recall']:.4f} | {rule_test['f1']:.4f} | {format_lag(rule_test)} |
+"""
+    report = f"""# Детекция разворота тренда (reversal) на 1m — {variant}
 
-Реализован генератор `src/labels/build_reversal_labels.py`. Устойчивое состояние определяется ZigZag-гистерезисом: выход из BUY_HOLD или SELL_HOLD фиксируется после движения против состояния через адаптивный deadband и минимум {reversal_cfg['min_state_bars']} баров удержания.
+## 1. Три канонических класса
 
-- **Bullish reversal:** SELL_HOLD → BUY_HOLD на подтверждённом минимуме close.
-- **Bearish reversal:** BUY_HOLD → SELL_HOLD на подтверждённом максимуме close.
-- **Deadband:** `max(0.0015, rolling_std_1m(30) * sqrt(10) * 0.8)`.
-- Метка ставится на экстремум, а `label_available_timestamp` указывает более поздний бар подтверждения.
-- `signal_barrier` не читается; разрывы и границы суток не склеиваются.
+- `-1` — `TURN_DOWN`: BUY_HOLD → SELL_HOLD;
+- `0` — `NO_TURN`;
+- `1` — `TURN_UP`: SELL_HOLD → BUY_HOLD.
 
-Всего размечено **478 532 события** из 8 074 816 валидных баров (**5,93%**). Это редкий бинарный класс на уровне отдельных баров.
+LightGBM обучается как multiclass на `reversal_direction + 1`. Артефакт и инференс возвращают `event_probabilities` в порядке `TURN_DOWN / NO_TURN / TURN_UP`. Event matching проверяет совпадение направления.
 
-## 2. Временной сплит и модель
+## 2. Разметка
 
-Использован прежний сплит: train ≤2026-10-20, validation 2026-10-21..23, test 2026-10-24..27.
+Генератор `src/labels/build_reversal_labels.py` использует deadband `max(0.0015, rolling_std_1m(30) * sqrt(10) * 0.8)` и минимум {reversal_cfg['min_state_bars']} баров состояния. Метка ставится на экстремум, а `label_available_timestamp` указывает подтверждение.
 
-| Сплит | Строк после фильтров | События |
+Неподтверждённый хвост после последнего подтверждённого разворота исключается через `label_valid=False`. Сегмент без подтверждённого разворота исключается полностью и автоматически не становится NO_TURN. `signal_barrier` не читается; разрывы и сутки не склеиваются.
+
+Событий: **{label_manifest['stats']['events']:,}**; валидных строк: **{label_manifest['stats']['valid_rows']:,}**; доля: **{label_manifest['stats']['events_per_1000_valid_rows'] / 10:.3f}%**.
+
+## 3. Временной сплит и признаки
+
+Train ≤2026-10-20, validation 2026-10-21..23, test 2026-10-24..27.
+
+| Сплит | Строк | События |
 |---|---:|---:|
-| Train (35% случайной подвыборки) | {len(train['y']):,} | {int(train['y'].sum()):,} |
+| Train (35%) | {len(train['y']):,} | {int(train['y'].sum()):,} |
 | Validation | {len(validation['y']):,} | {int(validation['y'].sum()):,} |
 | Test | {len(test['y']):,} | {int(test['y'].sum()):,} |
 
-Детектор: LightGBM, {len(ALL_FEATURES)} каузальных признаков: 29 базовых и 15 reversal-specific, включая RSI, VWAP z-score, ATR, объём и дивергенцию `rd_value`. Порог **{selected_threshold}** выбран по максимуму event F1 на validation.
+Модель: LightGBM multiclass, {len(feature_names)} признаков. RSI14 и SMA20 slope рассчитываются rolling-методами и имеют online/offline parity на окне [64][6].
 
-## 3. Протокол event-based оценки
+## 4. Event-based оценка
 
-Предсказание создаётся при пересечении порога снизу вверх; повторные сигналы подавляются cooldown {cooldown} баров. Каждое предсказание сопоставляется максимум одному событию того же инструмента в интервале от экстремума до +{max_lag} баров.
-
-- Precision = сопоставленные предсказания / все предсказания.
-- Recall = сопоставленные события / все события.
-- Lag = `prediction_timestamp - event_timestamp` в барах; отрицательный lag не засчитывается.
-
-## 4. Результаты LightGBM
+Предсказание возникает при пересечении порога максимальной turn-вероятности снизу вверх; направление выбирается по большей из TURN_DOWN/TURN_UP. Cooldown {cooldown} баров, допустимый lag {max_lag} баров. Одно предсказание сопоставляется максимум одному событию того же инструмента и направления. Порог **{selected_threshold}** выбран по validation F1.
 
 | Сплит | События | Предсказания | TP | FP | FN | Precision | Recall | F1 | Lag median / p90 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Validation | {validation_metrics['events']} | {validation_metrics['predictions']} | {validation_metrics['tp']} | {validation_metrics['fp']} | {validation_metrics['fn']} | {validation_metrics['precision']:.4f} | {validation_metrics['recall']:.4f} | {validation_metrics['f1']:.4f} | {format_lag(validation_metrics)} |
 | Test | {test_metrics['events']} | {test_metrics['predictions']} | {test_metrics['tp']} | {test_metrics['fp']} | {test_metrics['fn']} | {test_metrics['precision']:.4f} | {test_metrics['recall']:.4f} | **{test_metrics['f1']:.4f}** | **{format_lag(test_metrics)}** |
 
-Per-bar результат на test: Precision={manifest['per_bar_metrics']['test_lightgbm']['precision']:.4f}, Recall={manifest['per_bar_metrics']['test_lightgbm']['recall']:.4f}, F1={manifest['per_bar_metrics']['test_lightgbm']['f1']:.4f}.
+Per-bar Macro F1 на test: **{per_bar_test['macro_f1']:.4f}**. Recall по направлениям: TURN_UP={test_metrics['by_direction']['bullish']['recall']:.4f}, TURN_DOWN={test_metrics['by_direction']['bearish']['recall']:.4f}.
 
-Recall на test по направлениям: bullish={test_metrics['by_direction']['bullish']['recall']:.4f}, bearish={test_metrics['by_direction']['bearish']['recall']:.4f}.
+Periodic_10 на test: Precision={periodic_test['precision']:.4f}, Recall={periodic_test['recall']:.4f}, F1={periodic_test['f1']:.4f}, lag median/p90={format_lag(periodic_test)}. Этот бейзлайн не имеет направления и служит верхним ориентиром частоты событий.
 
-## 5. Базовые детекторы
-
-`rd_divergence` использует новый 20-баровый экстремум цены и противоположное изменение `rd_value`. `periodic_10` подаёт сигнал каждые 10 баров без признаков и показывает вклад частоты событий и допустимого lag в метрики.
-
-| Детектор | Сплит | Precision | Recall | F1 | Lag median / p90 |
-|---|---|---:|---:|---:|---:|
-| rd_divergence | Validation | {rule_validation['precision']:.4f} | {rule_validation['recall']:.4f} | {rule_validation['f1']:.4f} | {format_lag(rule_validation)} |
-| rd_divergence | Test | {rule_test['precision']:.4f} | {rule_test['recall']:.4f} | {rule_test['f1']:.4f} | {format_lag(rule_test)} |
-| periodic_10 | Validation | {periodic_validation['precision']:.4f} | {periodic_validation['recall']:.4f} | {periodic_validation['f1']:.4f} | {format_lag(periodic_validation)} |
-| periodic_10 | Test | {periodic_test['precision']:.4f} | {periodic_test['recall']:.4f} | {periodic_test['f1']:.4f} | {format_lag(periodic_test)} |
-
-Естественная задержка подтверждения разметки на test: mean={manifest['test_natural_confirmation_lag']['mean_bars']}, median={manifest['test_natural_confirmation_lag']['median_bars']}, p90={manifest['test_natural_confirmation_lag']['p90_bars']} баров.
-
+{rule_section}
 ## 6. Вывод
 
 {comparison_conclusion}
+
+Естественная задержка подтверждения на test: mean={manifest['test_natural_confirmation_lag']['mean_bars']}, median={manifest['test_natural_confirmation_lag']['median_bars']}, p90={manifest['test_natural_confirmation_lag']['p90_bars']} баров.
 
 ## 7. Важность признаков
 
 {chr(10).join(f'- `{name}`: {value}' for name, value in list(importances.items())[:15])}
 
-## 8. Ограничения
+## 8. Риск rd_value
 
-Разметка является offline-определением ZigZag: событие становится известным только при deadband-подтверждении. Поэтому `label_available_timestamp` обязателен для контроля доступности метки. Event Precision зависит от cooldown, а Recall — от допустимого lag {max_lag} баров. Результаты получены на одном месяце; требуется проверка на новом периоде. Метрики не оценивают торговое исполнение.
+Заказчик подтвердил пересчёт `rd_value` в v1. Метрики с `rd_*` являются offline-исследованием и не доказывают онлайн-качество. Для проверки используется отдельный сопоставимый прогон `python -m src.train_reversal --exclude-rd` без всех `rd_*` и `reversal_rd_*` признаков. Результат: `reports/reversal-no-rd.md`.
 
-## 9. Артефакты
+## 9. Ограничения и артефакты
+
+Результаты получены на одном месяце и зависят от cooldown и допустимого lag. Исторические бинарные сравнения сохранены в `reports/reversal-catboost.md` и `reports/reversal-model-comparison.md`; они не являются результатами новой трёхклассовой модели.
 
 - Метки: `{LABELS_PATH.as_posix()}`
-- Модель: `{MODEL_PATH.as_posix()}`
-- Манифест разметки: `manifests/reversal-label-definition.json`
-- Манифест модели и все пороги validation: `manifests/reversal-model-manifest.json`
+- Модель: `{model_path.as_posix()}`
+- Манифест: `{manifest_path.as_posix()}`
+- Инференс: `src/infer_reversal.py` (`python -m src.infer_reversal`), обработка READY/WARMUP/STALE/INVALID/DUPLICATE через `WindowValidator`
 """
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(report, encoding="utf-8")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(report, encoding="utf-8")
+    if exclude_rd and REPORT_PATH.exists():
+        with_rd_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        with_rd_test = with_rd_manifest["event_metrics"]["test_lightgbm"]
+        with_rd_macro = with_rd_manifest["per_bar_metrics"]["test_lightgbm"]["macro_f1"]
+        rd_delta = test_metrics["f1"] - with_rd_test["f1"]
+        main_report = REPORT_PATH.read_text(encoding="utf-8")
+        marker = "## 10. Сопоставимый прогон без rd_*"
+        main_report = main_report.split(marker)[0].rstrip()
+        main_report += f"""
+
+{marker}
+
+Три класса, одинаковый временной сплит и protocol. В no-RD варианте исключены все `rd_*` / `reversal_rd_*`.
+
+| Модель | Признаки | Precision test | Recall test | F1 test | Macro F1 test | Lag median / p90 |
+|---|---:|---:|---:|---:|---:|---:|
+| LightGBM с RD | 44 | {with_rd_test['precision']:.4f} | {with_rd_test['recall']:.4f} | {with_rd_test['f1']:.4f} | {with_rd_macro:.4f} | {format_lag(with_rd_test)} |
+| LightGBM без RD | 29 | {test_metrics['precision']:.4f} | {test_metrics['recall']:.4f} | {test_metrics['f1']:.4f} | {per_bar_test['macro_f1']:.4f} | {format_lag(test_metrics)} |
+
+Изменение F1 без RD: **{rd_delta:+.4f}**. Это сопоставление характеризует offline-вклад RD и не подтверждает доступность корректного RD онлайн.
+
+Полный результат: `reports/reversal-no-rd.md`; манифест: `manifests/reversal-model-no-rd-manifest.json`.
+"""
+        REPORT_PATH.write_text(main_report.rstrip() + "\n", encoding="utf-8")
     print(f"Порог: {selected_threshold}; test event F1={test_metrics['f1']:.4f}")
-    print(f"Отчёт: {REPORT_PATH}; модель: {MODEL_PATH}")
+    print(f"Отчёт: {report_path}; модель: {model_path}")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exclude-rd", action="store_true")
+    args = parser.parse_args()
+    run_reversal_training(exclude_rd=args.exclude_rd)
 
 
 if __name__ == "__main__":
-    run_reversal_training()
+    main()

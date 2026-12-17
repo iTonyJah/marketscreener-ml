@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-15T04:45:59.499450+00:00",
+  "generated_at_utc": "2026-12-17T14:59:33.753441+00:00",
   "timeframe": "1m",
   "method": "causal_deadband_zigzag_with_state_hysteresis",
   "event_definition": {
@@ -23,7 +23,9 @@
     "signal_barrier_used": false,
     "cross_day_stitching": false,
     "cross_gap_stitching": false,
-    "offline_label_availability_recorded": true
+    "offline_label_availability_recorded": true,
+    "unconfirmed_tail_policy": "exclude bars after the last confirmed reversal; exclude the whole segment if no reversal was confirmed",
+    "unconfirmed_tail_assigned_no_turn": false
   },
   "evaluation": {
     "max_detection_lag_bars": 10,
@@ -31,11 +33,11 @@
   },
   "stats": {
     "rows": 8184077,
-    "valid_rows": 8074816,
+    "valid_rows": 7956165,
     "events": 478532,
     "bullish_events": 239672,
     "bearish_events": 238860,
-    "events_per_1000_valid_rows": 59.262279,
+    "events_per_1000_valid_rows": 60.146063,
     "confirmation_lag_mean_bars": 6.9241,
     "confirmation_lag_median_bars": 5.0,
     "confirmation_lag_p90_bars": 13.0,
