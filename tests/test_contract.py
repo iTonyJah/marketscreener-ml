@@ -1,7 +1,12 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
+from unittest.mock import Mock
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.features.feature_builder import (
     FEATURE_NAMES,
@@ -9,8 +14,16 @@ from src.features.feature_builder import (
     compute_features_for_df,
     compute_features_from_window,
 )
-from src.infer import run_inference
+from src.infer import MODEL_PATH, DirectionInferenceService, run_inference
 from src.service.validator import EXPECTED_COLUMNS, WindowValidator
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+FIXTURES_DIR = PROJECT_ROOT / "fixtures"
+SAMPLE_WINDOW = FIXTURES_DIR / "sample_window_1m.json"
+
+
+def _load_fixture(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _make_synthetic_df(n: int = 80) -> pd.DataFrame:
@@ -66,10 +79,90 @@ def test_gap_invalidates_window_in_df():
     assert offline_df.iloc[70][FEATURE_NAMES].isna().all()
 
 
+@pytest.mark.parametrize(
+    ("filename", "expected_status", "expected_reason"),
+    [
+        ("warmup_window_1m.json", "WARMUP", "Upstream state is WARMUP: Not enough history"),
+        ("stale_window_1m.json", "STALE", "Window timestamp is too old"),
+        ("invalid_ohlcv_window_1m.json", "INVALID", "OHLCV integrity check failed"),
+        ("nan_window_1m.json", "INVALID", "Features contain NaN or Inf"),
+    ],
+    ids=["warmup", "stale", "high_lt_close", "nan"],
+)
+def test_rejected_windows(filename, expected_status, expected_reason):
+    payload = _load_fixture(FIXTURES_DIR / filename)
+    item = payload["items"][0]
+    service = Mock(spec=DirectionInferenceService, model_version="test")
+
+    results = run_inference(payload, WindowValidator(), service)
+
+    service.predict_window.assert_not_called()
+    assert results == [
+        {
+            "symbol": item["symbol"],
+            "timeframe": payload["timeframe"],
+            "windowEndTimestamp": item["windowEndTimestamp"],
+            "model_version": service.model_version,
+            "status": expected_status,
+            "reason": expected_reason,
+            "signal": None,
+        }
+    ]
+
+
+def test_stale_fixture_with_15_minute_limit():
+    payload = _load_fixture(FIXTURES_DIR / "stale_window_1m.json")
+    end_ts = payload["items"][0]["windowEndTimestamp"]
+    assert payload["generatedAt"] - end_ts == 1_200_000
+
+    [result] = run_inference(payload, WindowValidator(max_staleness_ms=900_000))
+
+    assert result["status"] == "STALE"
+    assert result["signal"] is None
+
+
+@pytest.mark.parametrize(("offset_ms", "expected_status"), [(0, "OK"), (1, "STALE")])
+def test_window_at_staleness_limit(offset_ms, expected_status):
+    payload = _load_fixture(SAMPLE_WINDOW)
+    validator = WindowValidator()
+    end_ts = payload["items"][0]["windowEndTimestamp"]
+    payload["generatedAt"] = end_ts + validator.max_staleness_ms + offset_ms
+
+    [result] = run_inference(payload, validator)
+
+    assert result["status"] == expected_status
+
+
+def test_infer_cli():
+    process = subprocess.run(
+        [sys.executable, "-m", "src.infer"],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert process.returncode == 0, process.stderr
+    assert process.stdout.strip(), process.stderr
+
+    results = json.loads(process.stdout)
+    payload = _load_fixture(SAMPLE_WINDOW)
+    assert isinstance(results, list)
+    assert len(results) == len(payload["items"]) == 1
+    result = results[0]
+    assert result["status"] == "OK"
+    assert result["direction_state"] in (-1, 0, 1)
+    assert {
+        "symbol", "timeframe", "windowEndTimestamp", "model_version",
+        "direction_label", "confidence", "probabilities", "price",
+    } <= result.keys()
+
+    service = DirectionInferenceService(model_path=PROJECT_ROOT / MODEL_PATH)
+    assert results == run_inference(payload, WindowValidator(), service)
+
+
 def test_valid_duplicate_and_invalid_inference():
-    sample_path = Path("fixtures/sample_window_1m.json")
-    if sample_path.exists():
-        payload = json.loads(sample_path.read_text(encoding="utf-8"))
+    if SAMPLE_WINDOW.exists():
+        payload = _load_fixture(SAMPLE_WINDOW)
     else:
         df = _make_synthetic_df(64)
         payload = {
