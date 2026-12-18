@@ -63,7 +63,20 @@ def load_demo() -> pd.DataFrame:
 
 @st.cache_resource
 def get_service() -> DirectionInferenceService:
-    return DirectionInferenceService(ROOT / "artifacts" / "model_lgbm_1m.joblib")
+    return DirectionInferenceService(ROOT / "artifacts" / "model_lgbm_1m.joblib", ROOT / "configs" / "config.yaml")
+
+
+def service_threshold() -> float:
+    return float(load_config().get("inference", {}).get("confidence_threshold", 0.55))
+
+
+def apply_threshold(probs: np.ndarray, threshold: float) -> np.ndarray:
+    # Та же логика, что в DirectionInferenceService.predict_window: направленный класс
+    # с уверенностью ниже порога заменяется на NEUTRAL. Порядок столбцов: [-1, 0, 1].
+    best = probs.argmax(axis=1)
+    weak = (best != 1) & (probs.max(axis=1) < threshold)
+    best = np.where(weak, 1, best)
+    return np.array([-1, 0, 1])[best]
 
 
 def style(fig: go.Figure, height: int = 360) -> go.Figure:
@@ -121,6 +134,10 @@ def page_data() -> None:
         "- Признаки считаются только по прошлым и текущему закрытому бару. "
         "Тест проверяет совпадение offline и online расчета."
     )
+    st.warning(
+        "Позже проверка показала, что историческая колонка `rd_value` содержит информацию о будущих ценах. "
+        "Поэтому метрики моделей с признаками `rd_value` завышены. Подробно - в разделе \"Проверка rd_value\"."
+    )
 
 
 # ---------------------------------------------------------------- 2. Пайплайн и валидация
@@ -150,7 +167,9 @@ def page_pipeline() -> None:
         "  -> build_labels    : метки -1/0/1 по будущим 10 барам, без signal_barrier\n"
         "  -> feature_builder : 29 каузальных признаков по окну [64][6]\n"
         "  -> train           : LightGBM, сплит по датам, сравнение с бейзлайнами\n"
-        "  -> infer / API     : валидация окна, статусы READY/WARMUP/STALE/DUPLICATE/INVALID",
+        "  -> порог           : подбор порога уверенности на val, test оценивается один раз\n"
+        "  -> infer / API     : валидация окна, статусы OK/WARMUP/STALE/DUPLICATE/INVALID/ERROR,\n"
+        "                       слабый направленный прогноз (уверенность < порога) -> NEUTRAL",
         language="text",
     )
 
@@ -188,6 +207,25 @@ def page_results() -> None:
     st.markdown(
         f"Тест: дни `{mm['split']['test_dates']}`, {mm['split']['test_samples']:,} примеров. "
         f"Версия модели: `{mm['model_version']}`."
+    )
+    honest = load_json("manifests/improved-1m.json")["test_metrics"]["safe"]
+    tuned_1m = load_json("manifests/multi-timeframe-tuning.json")["timeframes"]["1m"]
+    filtered = tuned_1m["test"]["best_filtered"]
+    st.warning(
+        f"Модель и бейзлайн Rule-based используют `rd_value`, а эта колонка содержит информацию о будущем. "
+        f"Поэтому Macro F1 = {metrics['lightgbm']['macro_f1']:.4f} завышен. "
+        f"Честная оценка - модель без `rd_value` (`safe`): Macro F1 = {honest['macro_f1']:.4f}."
+    )
+    cols = st.columns(3)
+    cols[0].metric("LightGBM, без порога", f"{metrics['lightgbm']['macro_f1']:.4f}")
+    cols[1].metric(
+        f"LightGBM, порог {tuned_1m['selected']['val_best_threshold']}", f"{filtered['macro_f1']:.4f}",
+        delta=f"{filtered['macro_f1'] - tuned_1m['test']['base_raw']['macro_f1']:+.4f}",
+    )
+    cols[2].metric("Без rd_value (честная оценка)", f"{honest['macro_f1']:.4f}")
+    st.caption(
+        "Метрики ниже на этой странице - для модели без порога уверенности. "
+        "Влияние порога показано в разделе \"Порог уверенности\"."
     )
 
     left, right = st.columns(2)
@@ -261,11 +299,14 @@ def page_results() -> None:
     st.subheader("Ограничения")
     lg = metrics["lightgbm"]
     st.markdown(
-        f"- LightGBM лучше обоих бейзлайнов по Macro F1, но точность (precision) классов SELL и BUY "
-        f"около 0.29: модель часто дает направленный сигнал там, где по разметке NEUTRAL.\n"
-        f"- Состояние меняется на {lg['dynamics']['switch_rate']:.0%} баров, среднее состояние длится "
-        f"{lg['dynamics']['avg_state_duration_bars']} бара. Для торгового сигнала это слишком часто. "
-        f"Нужна пост-фильтрация по уверенности и минимальной длительности.\n"
+        f"- Все метрики с `rd_value` завышены. Без `rd_value` модель дает Macro F1 = {honest['macro_f1']:.4f}: "
+        f"это лучше бейзлайна Majority, но заметно хуже цифры на этой странице.\n"
+        f"- Без порога модель часто дает направленный сигнал там, где по разметке NEUTRAL. "
+        f"Состояние меняется на {lg['dynamics']['switch_rate']:.0%} баров, среднее состояние длится "
+        f"{lg['dynamics']['avg_state_duration_bars']} бара.\n"
+        f"- Порог уверенности {tuned_1m['selected']['val_best_threshold']} снижает долю переключений до "
+        f"{filtered['dynamics']['switch_rate']:.0%} и поднимает Macro F1 до {filtered['macro_f1']:.4f}. "
+        f"Сервис применяет порог из `configs/config.yaml` ({service_threshold()}).\n"
         f"- Данные покрывают только 26 дней октября 2026. Устойчивость на других периодах не проверена."
     )
 
@@ -306,23 +347,31 @@ def page_demo() -> None:
         "Это воспроизведение исторических тестовых дней, а не поток в реальном времени. "
         "Каждая точка - прогноз по окну из 64 предыдущих баров."
     )
-    c1, c2 = st.columns(2)
+    c1, c2, c3 = st.columns([1, 1, 2])
     day = c1.selectbox("День", sorted(df["date"].unique()))
     sym = c2.selectbox("Инструмент", sorted(df.loc[df["date"] == day, "symbol"].unique()))
-    sub = df[(df["date"] == day) & (df["symbol"] == sym)].sort_values("timestamp")
+    threshold = c3.slider(
+        "Порог уверенности", 0.0, 0.9, service_threshold(), 0.01,
+        help="Направленный прогноз с уверенностью ниже порога заменяется на NEUTRAL. "
+             "По умолчанию - порог сервиса из configs/config.yaml.",
+    )
+    sub = df[(df["date"] == day) & (df["symbol"] == sym)].sort_values("timestamp").copy()
     if sub.empty:
         st.warning("Нет данных для выбранного дня и инструмента")
         return
+    # В демо-наборе pred_lgbm - прогноз без порога. Прогноз сервиса считаем здесь по вероятностям.
+    sub["pred_lgbm_thr"] = apply_threshold(sub[["p_sell", "p_neutral", "p_buy"]].to_numpy(), threshold)
 
     dates = sub["date"].to_numpy()
     syms = sub["symbol"].to_numpy()
     cols = st.columns(4)
-    for col, (name, key) in zip(cols[:2], (("LightGBM", "pred_lgbm"), ("Rule-based", "pred_rule"))):
+    models = (("LightGBM без порога", "pred_lgbm"), (f"LightGBM, порог {threshold:.2f}", "pred_lgbm_thr"),
+              ("Rule-based", "pred_rule"))
+    for col, (name, key) in zip(cols[:3], models):
         f1 = f1_score(sub["target"], sub[key], labels=[-1, 0, 1], average="macro", zero_division=0)
-        col.metric(f"Macro F1, {name}", f"{f1:.3f}")
-    dyn = compute_state_dynamics(sub["pred_lgbm"].to_numpy(), dates, syms)
+        dyn = compute_state_dynamics(sub[key].to_numpy(), dates, syms)
+        col.metric(f"Macro F1, {name}", f"{f1:.3f}", help=f"Доля переключений: {dyn['switch_rate']:.1%}")
     dyn_true = compute_state_dynamics(sub["target"].to_numpy(), dates, syms)
-    cols[2].metric("Переключений, LightGBM", f"{dyn['switch_rate']:.1%}")
     cols[3].metric("Переключений, разметка", f"{dyn_true['switch_rate']:.1%}")
 
     # Ставим строки на сетку с шагом 1 минута. Минуты без прогноза (разрывы, прогрев окна)
@@ -330,31 +379,37 @@ def page_demo() -> None:
     plot_df = sub.set_index("time").asfreq("1min").reset_index()
 
     fig = make_subplots(
-        rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.08, row_heights=[0.5, 0.2, 0.3],
+        rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.08, row_heights=[0.45, 0.25, 0.3],
         subplot_titles=("Цена close", "Состояние: разметка и прогнозы", "Вероятности LightGBM"),
     )
     fig.add_trace(go.Scatter(
         x=plot_df["time"], y=plot_df["close"], mode="lines", name="close", line=dict(color="#666666", width=2),
         hovertemplate="%{x|%H:%M}  close %{y}<extra></extra>", showlegend=False,
     ), row=1, col=1)
-    state_strip(fig, plot_df, {"pred_rule": "Rule-based", "pred_lgbm": "LightGBM", "target": "Разметка"}, row=2)
+    state_strip(fig, plot_df, {
+        "pred_rule": "Rule-based", "pred_lgbm": "LightGBM без порога",
+        "pred_lgbm_thr": "LightGBM с порогом", "target": "Разметка",
+    }, row=2)
     for key, cls in (("p_sell", -1), ("p_buy", 1)):
         fig.add_trace(go.Scatter(
             x=plot_df["time"], y=plot_df[key], mode="lines", name=f"P({CLASS_LABELS[cls]})",
             line=dict(color=CLASS_COLORS[cls], width=2),
             hovertemplate="%{x|%H:%M}  %{y:.2f}<extra>" + CLASS_LABELS[cls] + "</extra>",
         ), row=3, col=1)
+    fig.add_hline(y=threshold, line=dict(color="#333333", width=1, dash="dash"), row=3, col=1)
     fig.update_yaxes(range=[0, 1], row=3, col=1)
     fig.update_layout(hovermode="x", legend=dict(orientation="h", y=-0.08))
     st.plotly_chart(style(fig, 640), width="stretch")
     st.caption(
         "Цвета состояний: красный - SELL_HOLD, серый - NEUTRAL, синий - BUY_HOLD. "
-        "Пустые участки - минуты без прогноза (разрыв в данных). Выделите участок мышью, чтобы увеличить его."
+        "Пустые участки - минуты без прогноза (разрыв в данных). Пунктир - порог уверенности. "
+        "Выделите участок мышью, чтобы увеличить его."
     )
 
     with st.expander("Таблица строк"):
         st.dataframe(
-            sub[["time", "close", "rd_value", "target", "pred_lgbm", "p_sell", "p_neutral", "p_buy", "pred_rule"]],
+            sub[["time", "close", "rd_value", "target", "pred_lgbm", "pred_lgbm_thr",
+                 "p_sell", "p_neutral", "p_buy", "pred_rule"]],
             hide_index=True, width="stretch",
         )
 
@@ -381,7 +436,10 @@ def page_contract() -> None:
             "и всегда возвращает NEUTRAL. Проверки контракта при этом работают так же."
         )
     else:
-        st.success(f"Модель загружена: {service.model_version}")
+        st.success(
+            f"Модель загружена: {service.model_version}. Порог уверенности: "
+            f"{float(service.bundle.get('threshold', service.confidence_threshold))}."
+        )
 
     if not FIXTURE_PATH.exists():
         st.error("Нет файла fixtures/sample_window_1m.json. Запустите python -m src.data.make_fixtures")
@@ -404,6 +462,8 @@ def page_contract() -> None:
             "Полученный статус": res["status"],
             "Совпадает": "да" if res["status"] == sc.expected_status else "нет",
             "Сигнал": res.get("direction_label") or "нет",
+            "Уверенность": res.get("confidence"),
+            "Порог сработал": {True: "да", False: "нет"}.get(res.get("filter_applied"), "-"),
         })
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
@@ -436,7 +496,7 @@ PAGES = {
 def main() -> None:
     st.set_page_config(page_title="MarketScreener direction-state 1m", layout="wide")
     st.sidebar.title("MarketScreener ML")
-    st.sidebar.caption("Кейс 2: direction-state на 1m")
+    st.sidebar.caption("Кейс 2: direction-state на 1m, старшие таймфреймы и развороты")
     choice = st.sidebar.radio("Раздел", list(PAGES))
     PAGES[choice]()
 
