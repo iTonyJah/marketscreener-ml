@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-17T15:02:16.372177+00:00",
+  "generated_at_utc": "2026-12-18T22:50:03.527746+00:00",
   "model_version": "0.2.0-reversal-lgbm-1m-3class",
   "algorithm": "LightGBM multiclass direction-aware reversal detector",
   "timeframe": "1m",
@@ -732,18 +732,27 @@
   "rd_recalculation_risk": "rd_value is recalculated in dataset v1; RD-based offline metrics do not prove online quality",
   "inference": {
     "path": "src/infer_reversal.py",
-    "window_shape": [64, 6],
-    "statuses": ["OK", "WARMUP", "STALE", "INVALID", "DUPLICATE"],
+    "window_shape": [
+      64,
+      6
+    ],
+    "statuses": [
+      "OK",
+      "WARMUP",
+      "STALE",
+      "INVALID",
+      "DUPLICATE"
+    ],
     "feature_parity_test": "tests/test_reversal_labels.py::test_reversal_online_offline_feature_parity",
     "boundary_test": "tests/test_reversal_inference.py"
   },
   "artifact": {
     "path": "artifacts/reversal_lgbm_1m.joblib",
-    "sha256": "c1a1e2927b200980a06c77a1385a062c031bdfd3ef59848d5c447d02ab48edd6"
+    "sha256": "b124104aec7dd68ffc6cfc207c9c6625ac8f0da466fe2db259f20542fc32dc5f"
   },
   "labels": {
     "path": "artifacts/labels/reversal_labels_1m.csv.gz",
-    "sha256": "0280daa5a339cf9b4191452fbfed5c63982f494358eb7169ddf9a6d4a62296e3"
+    "sha256": "415aaa10cd41152261cb63a9b9430d552ddc4a2d69650fa92f0d539584a37845"
   },
   "top_15_features_by_split_importance": {
     "ret_5": 2746,

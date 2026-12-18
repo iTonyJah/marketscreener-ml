@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-13T10:07:14.479251+00:00",
+  "generated_at_utc": "2026-12-18T22:44:01.401994+00:00",
   "model_version": "0.1.0-lgbm-1m",
   "algorithm": "LightGBMClassifier (multiclass, CPU)",
   "timeframe": "1m",
@@ -40,13 +40,16 @@
     "train_dates": "<= 2026-10-20",
     "val_dates": "> 2026-10-20 and <= 2026-10-23",
     "test_dates": "> 2026-10-23",
-    "train_samples": 1913712,
-    "val_samples": 930851,
+    "embargo_bars": 15,
+    "purged_train_rows": 3390,
+    "purged_val_rows": 3510,
+    "train_samples": 1912518,
+    "val_samples": 927341,
     "test_samples": 1257205
   },
   "artifact": {
     "path": "artifacts/model_lgbm_1m.joblib",
-    "sha256": "c782c3628b2f0750e6a704b3865ffba8c664e271d45f4e9d361a70b7d11c83cc"
+    "sha256": "0c1e2ae1534e645bd2c03aa07f8f090697e44f0333805d2b4a6606207bf92b46"
   },
   "test_metrics": {
     "majority_baseline": {
@@ -126,51 +129,51 @@
     "lightgbm": {
       "model_name": "Model: LightGBM (1m)",
       "samples": 1257205,
-      "macro_f1": 0.4487,
+      "macro_f1": 0.449,
       "per_class_f1": {
-        "-1": 0.4048,
-        "0": 0.5419,
+        "-1": 0.4049,
+        "0": 0.5426,
         "1": 0.3995
       },
       "predicted_distribution_pct": {
-        "-1": 32.39,
-        "0": 35.38,
-        "1": 32.22
+        "-1": 32.4,
+        "0": 35.44,
+        "1": 32.17
       },
       "confusion_matrix": [
         [
-          119859,
-          41393,
-          23647
+          119886,
+          41450,
+          23563
         ],
         [
-          265635,
-          362448,
-          264678
+          265524,
+          363054,
+          264183
         ],
         [
-          21771,
-          40993,
-          116781
+          21887,
+          41015,
+          116643
         ]
       ],
       "dynamics": {
-        "switch_rate": 0.3886,
+        "switch_rate": 0.3881,
         "avg_state_duration_bars": 2.57
       },
-      "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.2943    0.6482    0.4048    184899\n   NEUTRAL (0)     0.8148    0.4060    0.5419    892761\n  BUY_HOLD (1)     0.2883    0.6504    0.3995    179545\n\n      accuracy                         0.4765   1257205\n     macro avg     0.4658    0.5682    0.4487   1257205\n  weighted avg     0.6631    0.4765    0.5014   1257205\n"
+      "text_report": "                precision    recall  f1-score   support\n\nSELL_HOLD (-1)     0.2943    0.6484    0.4049    184899\n   NEUTRAL (0)     0.8149    0.4067    0.5426    892761\n  BUY_HOLD (1)     0.2884    0.6497    0.3995    179545\n\n      accuracy                         0.4769   1257205\n     macro avg     0.4659    0.5682    0.4490   1257205\n  weighted avg     0.6632    0.4769    0.5019   1257205\n"
     }
   },
   "top_10_features_by_split_importance": {
-    "ret_10": 2027,
-    "rd_diff_10": 1878,
-    "ret_15": 1664,
-    "rd_std_15": 1548,
-    "rd_zscore_64": 1305,
-    "rd_diff_5": 1231,
-    "vol_std_30": 1180,
-    "ret_5": 1100,
-    "close_pos_in_range_64": 1059,
-    "ret_30": 978
+    "ret_10": 2074,
+    "rd_diff_10": 1855,
+    "ret_15": 1669,
+    "rd_std_15": 1557,
+    "rd_diff_5": 1269,
+    "rd_zscore_64": 1263,
+    "vol_std_30": 1177,
+    "ret_5": 1102,
+    "close_pos_in_range_64": 1000,
+    "ret_30": 986
   }
 }

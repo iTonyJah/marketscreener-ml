@@ -30,7 +30,7 @@ def load_model_and_labels():
         labels_df = pd.read_parquet(LABELS_PATH)
     else:
         csv_path = LABELS_PATH.with_suffix(".csv.gz")
-        labels_df = pd.read_csv(csv_path, compression="gzip")
+        labels_df = pd.read_csv(csv_path, compression="gzip", dtype={"symbol": str})
     return model, labels_df
 
 
@@ -54,7 +54,7 @@ def prepare_features(labels_df: pd.DataFrame, date_condition: str) -> tuple:
         if not csv_path.exists():
             continue
         
-        raw_df = pd.read_csv(csv_path, usecols=["timestamp", "symbol"] + INPUT_COLUMNS)
+        raw_df = pd.read_csv(csv_path, usecols=["timestamp", "symbol"] + INPUT_COLUMNS, dtype={"symbol": str})
         feat_df = compute_features_for_df(raw_df).dropna(subset=FEATURE_NAMES)
         
         merged = feat_df.merge(grp[["timestamp", "target"]], on="timestamp", how="inner")

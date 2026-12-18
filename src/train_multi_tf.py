@@ -14,13 +14,14 @@ import json
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 import joblib
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import yaml
+from sklearn.metrics import confusion_matrix, recall_score
 
 from src.data.resample import BAR_MS, INPUT_COLUMNS, TIMEFRAMES, resample_bars
 from src.evaluate import evaluate_predictions, predict_majority_baseline, predict_rule_baseline
@@ -41,6 +42,27 @@ RELIABLE_TEST_ROWS = 10_000
 # Разрыв считаем общим сбоем платформы, если он есть у стольких инструментов одновременно
 OUTAGE_MIN_SYMBOLS = 100
 CLASSES = [-1, 0, 1]
+
+
+def class_recall_and_cm(y_true: np.ndarray, y_pred: np.ndarray) -> Tuple[Dict[str, float], List[List[int]]]:
+    recalls = recall_score(y_true, y_pred, labels=CLASSES, average=None, zero_division=0)
+    cm = confusion_matrix(y_true, y_pred, labels=CLASSES)
+    return {str(c): round(float(v), 4) for c, v in zip(CLASSES, recalls)}, cm.astype(int).tolist()
+
+
+def format_cm_md(title: str, res: dict) -> str:
+    cm = res["confusion_matrix"]
+    rec = res["per_class_recall"]
+    return (
+        f"#### {title}\n"
+        f"- Recall по классам: `-1` (SELL_HOLD) = **{rec['-1']:.4f}**, "
+        f"`0` (NEUTRAL) = **{rec['0']:.4f}**, `1` (BUY_HOLD) = **{rec['1']:.4f}**\n\n"
+        "| Истина \\ Прогноз | `-1` (SELL) | `0` (NEUTRAL) | `1` (BUY) |\n"
+        "| :--- | :---: | :---: | :---: |\n"
+        f"| **`-1` (SELL)** | {fmt_int(cm[0][0])} | {fmt_int(cm[0][1])} | {fmt_int(cm[0][2])} |\n"
+        f"| **`0` (NEUTRAL)** | {fmt_int(cm[1][0])} | {fmt_int(cm[1][1])} | {fmt_int(cm[1][2])} |\n"
+        f"| **`1` (BUY)** | {fmt_int(cm[2][0])} | {fmt_int(cm[2][1])} | {fmt_int(cm[2][2])} |"
+    )
 
 
 def day_start_ms(day: str) -> int:
@@ -133,12 +155,17 @@ def train_and_evaluate(tf: str, splits: Dict[str, pd.DataFrame], seed: int) -> d
     rd_z30 = X_test[:, FEATURE_NAMES.index("rd_zscore_30")]
     pred_lgbm = (model.predict(X_test) - 1).astype(np.int8)
 
+    lgbm_metrics = evaluate_predictions(y_test, pred_lgbm, dates, syms, f"LightGBM ({tf})")
+    per_class_recall, cm = class_recall_and_cm(y_test, pred_lgbm)
+    lgbm_metrics["per_class_recall"] = per_class_recall
+    lgbm_metrics["confusion_matrix"] = cm
+
     metrics = {
         "majority_baseline": evaluate_predictions(
             y_test, predict_majority_baseline(len(y_test)), dates, syms, "Majority (NEUTRAL)"),
         "rule_baseline": evaluate_predictions(
             y_test, predict_rule_baseline(rd_last, rd_z30), dates, syms, "Rule-based (rd_value)"),
-        "lightgbm": evaluate_predictions(y_test, pred_lgbm, dates, syms, f"LightGBM ({tf})"),
+        "lightgbm": lgbm_metrics,
     }
 
     model_path = ARTIFACTS_DIR / f"model_lgbm_{tf}.joblib"
@@ -289,9 +316,11 @@ def write_report(manifest: dict) -> None:
     def metric_row(name: str, m: dict, reliability: str) -> str:
         lg = m["lightgbm"]
         f1 = lg["per_class_f1"]
+        rec = lg.get("per_class_recall")
+        rec_str = f"{rec['-1']:.4f} / {rec['1']:.4f}" if rec else "-"
         return (
             f"| {name} | {m['majority_baseline']['macro_f1']} | {m['rule_baseline']['macro_f1']} | "
-            f"**{lg['macro_f1']}** | {f1['-1']} / {f1['0']} / {f1['1']} | "
+            f"**{lg['macro_f1']}** | {f1['-1']} / {f1['0']} / {f1['1']} | {rec_str} | "
             f"{lg['dynamics']['switch_rate']} | {lg['dynamics']['avg_state_duration_bars']} | {reliability} |"
         )
 
@@ -302,13 +331,20 @@ def write_report(manifest: dict) -> None:
     for tf, e in tfs.items():
         if e["status"] != "trained":
             skipped.append(tf)
-            metric_rows.append(f"| `{tf}` | - | - | - | - | - | - | нет модели |")
+            metric_rows.append(f"| `{tf}` | - | - | - | - | - | - | - | нет модели |")
             continue
         trained.append(tf)
         if not e["reliable"]:
             unreliable.append(tf)
         reliability = "да" if e["reliable"] else f"нет ({fmt_int(e['split_sizes']['test'])} строк test)"
         metric_rows.append(metric_row(f"`{tf}`", e["test_metrics"], reliability))
+
+    cm_blocks = [
+        format_cm_md(f"Таймфрейм `{tf}` (LightGBM)", tfs[tf]["test_metrics"]["lightgbm"])
+        for tf in trained
+        if "confusion_matrix" in tfs[tf]["test_metrics"]["lightgbm"]
+    ]
+    cm_section = "\n\n".join(cm_blocks) if cm_blocks else "_Нет данных для матрицы ошибок._"
 
     feat_lines = [
         f"- `{tf}`: " + ", ".join(f"`{k}`" for k in tfs[tf]["top_5_features"]) for tf in trained
@@ -424,8 +460,15 @@ def write_report(manifest: dict) -> None:
 
 ## 4. Метрики на test
 
-| Таймфрейм | Majority | Rule-based | LightGBM Macro F1 | LightGBM F1 -1 / 0 / 1 | Доля переключений | Ср. длительность, баров | Надежная оценка |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+> **Оговорка о риске пересчёта `rd_value` (по ответам заказчика от 16.12.2026):** модели старших
+> таймфреймов используют тот же базовый набор из 29 признаков с `rd_value`. 16 декабря расчёт
+> `rd_value` перевели на завершённые интервалы, но **исторические октябрьские CSV не пересчитывались**,
+> а окончательность `rd_value` в `v1` не гарантируется. Поэтому приведённые метрики являются
+> offline-сравнением переносимости подхода и не доказывают онлайн-качество; подробный разбор риска
+> и парный прогон `full` vs `safe` (без `rd_value`) приведены в [`reports/improved-1m.md`](improved-1m.md).
+
+| Таймфрейм | Majority | Rule-based | LightGBM Macro F1 | LightGBM F1 -1 / 0 / 1 | LightGBM Recall -1 / 1 | Доля переключений | Ср. длительность, баров | Надежная оценка |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 {chr(10).join(metric_rows)}
 
 Строка `1m` взята из `manifests/model-manifest.json`. Модель `1m` обучалась без склейки суток
@@ -434,10 +477,15 @@ def write_report(manifest: dict) -> None:
 
 {chr(10).join(notes)}
 
+### Confusion Matrix и Recall по классам (test)
+
+{cm_section}
+
 ### Самые важные признаки (top-5, split importance)
 {chr(10).join(feat_lines)}
 
 ## 5. Ограничения
+- **Риск пересчёта `rd_value`:** признаки включают `rd_*` из непересчитанного октябрьского архива (подробнее — в [`reports/improved-1m.md`](improved-1m.md)); для онлайн-применения требуется переобучение на чистых снимках API v2 или переход на набор признаков без `rd_*`.
 - Датасет покрывает 26 дней. Для старших таймфреймов это мало, особенно с учетом общих сбоев.
 - Распределение классов зависит от таймфрейма, потому что порог `min_return_pct`
   одинаковый, а волатильность бара растет с его длиной.

@@ -59,6 +59,7 @@ def build_datasets(cfg: dict, feature_names: list[str] | None = None) -> dict:
             "timestamp", "date", "symbol", "reversal", "reversal_direction",
             "confirmation_lag_bars", "label_valid",
         ],
+        dtype={"symbol": str},
     )
     train_labels = labels[labels["date"] <= train_end]
     if sample_frac < 1:
@@ -82,7 +83,7 @@ def build_datasets(cfg: dict, feature_names: list[str] | None = None) -> dict:
         path = RAW_DIR / date / f"{symbol}.csv"
         if not path.exists():
             continue
-        raw = pd.read_csv(path, usecols=read_columns)
+        raw = pd.read_csv(path, usecols=read_columns, dtype={"symbol": str})
         base = compute_features_for_df(raw)
         extra = compute_reversal_features_for_df(raw)
         features = pd.concat([base, extra[REVERSAL_FEATURE_NAMES]], axis=1)

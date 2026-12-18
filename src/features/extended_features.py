@@ -48,7 +48,7 @@ def compute_extended_for_df(df: pd.DataFrame) -> pd.DataFrame:
     work = df.sort_values("timestamp").reset_index(drop=True)
     o, h, l, c, v = (work[k].astype(float) for k in ("open", "high", "low", "close", "volume"))
     ret = c.pct_change(fill_method=None)
-    log_range = np.log(h / l)
+    log_range = np.log((h + EPS) / (l + EPS))
     log_vol = np.log1p(v)
 
     ext = pd.DataFrame(index=work.index)
@@ -63,11 +63,11 @@ def compute_extended_for_df(df: pd.DataFrame) -> pd.DataFrame:
     ext["flat_share_30"] = (ret == 0).astype(float).rolling(30).mean()
     # Отношение чистого движения к пройденному пути: около 1 - тренд, около 0 - шум
     path_10 = ret.abs().rolling(10).sum()
-    ext["efficiency_10"] = (c / c.shift(10) - 1).abs() / (path_10 + EPS)
+    ext["efficiency_10"] = (c / (c.shift(10) + EPS) - 1).abs() / (path_10 + EPS)
     ext["signed_volume_10"] = (np.sign(ret) * v).rolling(10).sum() / (v.rolling(10).sum() + EPS)
     vwap_30 = (c * v).rolling(30).sum() / (v.rolling(30).sum() + EPS)
     ext["vwap_dev_30"] = np.where(vwap_30 > 0, c / vwap_30.where(vwap_30 > 0) - 1, 0.0)
-    ext["wick_balance"] = ((h - np.maximum(o, c)) - (np.minimum(o, c) - l)) / c
+    ext["wick_balance"] = ((h - np.maximum(o, c)) - (np.minimum(o, c) - l)) / (c + EPS)
     ext["volume_zscore_60"] = (log_vol - log_vol.rolling(60).mean()) / (log_vol.rolling(60).std() + EPS)
 
     minutes = work["timestamp"] // BAR_MS

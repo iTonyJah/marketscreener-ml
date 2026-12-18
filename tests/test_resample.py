@@ -200,7 +200,8 @@ def test_features_and_labels_respect_bar_size():
     labels = compute_labels_for_series(bars, horizon_bars=10, bar_ms=tf_ms)
     assert labels["target"].iloc[30:140].notna().all()
     assert labels["target"].iloc[140:].isna().all()
-    assert (labels["label_available_timestamp"].dropna() - labels["timestamp"][labels["target"].notna()] == 10 * tf_ms).all()
+    # Допущение: номинальное закрытие подтверждающего бара t + horizon_bars наступает через (horizon_bars + 1) * tf_ms
+    assert (labels["label_available_timestamp"].dropna() - labels["timestamp"][labels["target"].notna()] == (10 + 1) * tf_ms).all()
 
     # Пропуск одного старшего бара: метки, чей горизонт его пересекает, невалидны
     gapped = bars.drop(index=100).reset_index(drop=True)

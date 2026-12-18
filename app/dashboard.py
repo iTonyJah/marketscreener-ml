@@ -6,7 +6,7 @@
 #
 # Все разделы работают на файлах из Git (manifests/, reports/, fixtures/, demo/).
 # Демо и кривая порога требуют демо-набор demo/predictions_test.csv.gz (см. src/demo/export_demo.py).
-# Модели из artifacts/ нужны только для прогнозов в контракте; без них сервис работает в режиме заглушки.
+# Финальные веса моделей лежат в artifacts/; при отсутствии файла сервис возвращает диагностический отказ ERROR (MODEL_NOT_LOADED, signal=null).
 
 import json
 import sys
@@ -433,14 +433,14 @@ def page_contract() -> None:
     st.header("Контракт инференса")
     service = get_service()
     if service.bundle is None:
-        st.warning(
-            "Файл модели artifacts/model_lgbm_1m.joblib не найден. Сервис работает в режиме заглушки "
-            "и всегда возвращает NEUTRAL. Проверки контракта при этом работают так же."
+        st.error(
+            "Файл модели artifacts/model_lgbm_1m.joblib не найден. Фиктивный сигнал NEUTRAL не формируется: "
+            "валидные окна возвращают диагностический отказ ERROR (MODEL_NOT_LOADED, signal: null)."
         )
     else:
         st.success(
-            f"Модель загружена: {service.model_version}. Порог уверенности: "
-            f"{float(service.bundle.get('threshold', service.confidence_threshold))}."
+            f"Модель загружена: {service.model_version} (схема признаков: {service.feature_schema_version}). "
+            f"Порог уверенности: {float(service.bundle.get('threshold', service.confidence_threshold))}."
         )
 
     if not FIXTURE_PATH.exists():
@@ -653,7 +653,8 @@ def page_rd_check() -> None:
             f"Для минутного рынка это нереально высокое значение.\n"
             f"- Без `rd_value` точность направления падает до {tm['safe']['direction_accuracy']:.0%}, "
             f"а Macro F1 - до {tm['safe']['macro_f1']:.4f}. Эту оценку мы считаем честной.\n"
-            f"- Заказчик подтвердил, что `rd_value` в датасете v1 пересчитан. "
+            f"- 16.12.2026 заказчик перевёл расчёт `rd_value` в API на завершённые интервалы, но исторические "
+            f"октябрьские CSV не пересчитывались, а окончательность `rd_value` в v1 не гарантируется. "
             f"Поэтому онлайн-качество моделей с `rd_value` по этим данным оценить нельзя."
         )
     st.caption(f"Подбор: {imp['selection']}. Подробно: reports/improved-1m.md.")
@@ -880,7 +881,7 @@ def reversal_contract() -> None:
     model_path = ROOT / "artifacts" / "reversal_lgbm_1m.joblib"
     if not model_path.exists() or not FIXTURE_PATH.exists():
         st.info(
-            "Модель artifacts/reversal_lgbm_1m.joblib не найдена (она не хранится в Git). "
+            "Модель artifacts/reversal_lgbm_1m.joblib не найдена. "
             "Сервис src/infer_reversal.py использует тот же вход [64][6] и тот же валидатор. "
             "Статусы WARMUP, STALE, INVALID и DUPLICATE возвращаются без вызова модели."
         )

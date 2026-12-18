@@ -29,6 +29,7 @@ CONFIG_PATH = Path("configs/config.yaml")
 MODEL_PATH = Path("artifacts/model_lgbm_1m.joblib")
 MODEL_MANIFEST_PATH = Path("manifests/model-manifest.json")
 EVAL_REPORT_PATH = Path("reports/evaluation.md")
+BAR_MS = 60_000
 
 
 def load_labels() -> pd.DataFrame:
@@ -52,16 +53,32 @@ def run_training() -> None:
     tcfg = cfg["train"]
     train_end = tcfg["train_end_date"]
     val_end = tcfg["val_end_date"]
+    embargo_bars = int(tcfg.get("embargo_bars", 0))
+    embargo_ms = embargo_bars * BAR_MS
     sample_frac = float(tcfg.get("sample_frac_train", 0.35))
     seed = int(tcfg.get("random_seed", 42))
 
     print("1/4 Загрузка таргетов...")
     labels_df = load_labels()[["timestamp", "date", "symbol", "target", "label_available_timestamp"]]
 
-    # Разделяем метки по датам (между днями естественный ночной разрыв, утечки через границу суток нет)
+    # Хронологическое разбиение + purge/embargo по label_available_timestamp на границах сплитов
     train_labels = labels_df[labels_df["date"] <= train_end]
     val_labels = labels_df[(labels_df["date"] > train_end) & (labels_df["date"] <= val_end)]
     test_labels = labels_df[labels_df["date"] > val_end]
+
+    val_boundary_ts = int((pd.Timestamp(train_end, tz="UTC") + pd.Timedelta(days=1)).timestamp() * 1000)
+    test_boundary_ts = int((pd.Timestamp(val_end, tz="UTC") + pd.Timedelta(days=1)).timestamp() * 1000)
+
+    val_start_ts = min(val_boundary_ts, int(val_labels["timestamp"].min())) if not val_labels.empty else val_boundary_ts
+    test_start_ts = min(test_boundary_ts, int(test_labels["timestamp"].min())) if not test_labels.empty else test_boundary_ts
+
+    train_before = len(train_labels)
+    val_before = len(val_labels)
+    train_labels = train_labels[train_labels["label_available_timestamp"] <= val_start_ts - embargo_ms]
+    val_labels = val_labels[val_labels["label_available_timestamp"] <= test_start_ts - embargo_ms]
+    purged_train_rows = train_before - len(train_labels)
+    purged_val_rows = val_before - len(val_labels)
+    print(f"Purge + embargo ({embargo_bars} баров): отсечено train={purged_train_rows:,}, val={purged_val_rows:,}")
 
     if sample_frac < 1.0:
         train_labels = train_labels.sample(frac=sample_frac, random_state=seed)
@@ -190,6 +207,9 @@ def run_training() -> None:
             "train_dates": f"<= {train_end}",
             "val_dates": f"> {train_end} and <= {val_end}",
             "test_dates": f"> {val_end}",
+            "embargo_bars": embargo_bars,
+            "purged_train_rows": int(purged_train_rows),
+            "purged_val_rows": int(purged_val_rows),
             "train_samples": int(len(y_train)),
             "val_samples": int(len(y_val)),
             "test_samples": int(len(y_test)),
@@ -219,7 +239,7 @@ def run_training() -> None:
 - **Train:** даты `<= {train_end}` ({len(y_train):,} примеров, подвыборка {int(sample_frac*100)}%)
 - **Validation:** даты `{train_end}` — `{val_end}` ({len(y_val):,} примеров, early stopping)
 - **Test (отложенная выборка):** даты `> {val_end}` ({len(y_test):,} примеров)
-- **Защита от утечек:** разбиение строго по календарным дням, разрывы и границы суток не склеиваются, `signal_barrier` исключён.
+- **Защита от утечек:** разбиение строго по времени с purge + embargo (`embargo_bars = {embargo_bars}`, отсечено строк: `train={purged_train_rows:,}`, `val={purged_val_rows:,}` по `label_available_timestamp`), разрывы и границы суток не склеиваются, `signal_barrier` исключён.
 
 ## 2. Сводная таблица метрик на Test
 

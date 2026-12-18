@@ -245,15 +245,21 @@ def main():
     periodic_test, _ = match_reversal_events(
         event_frame(test), periodic_events(test, cooldown), max_lag
     )
-    best_name = max(model_results, key=lambda name: model_results[name]["test"]["f1"])
+    best_name = max(
+        model_results,
+        key=lambda name: (
+            model_results[name]["validation"]["f1"],
+            model_results[name]["validation"]["precision"],
+        ),
+    )
     best_f1 = model_results[best_name]["test"]["f1"]
     best_gain = best_f1 - periodic_test["f1"]
     if best_gain > 0:
-        conclusion = f"Лучшая модель {best_name} превзошла periodic_10 на {best_gain:.4f} F1."
+        conclusion = f"Выбранная по validation модель {best_name} превзошла periodic_10 на test на {best_gain:.4f} F1."
     else:
         conclusion = (
-            f"Лучшая модель {best_name} уступила periodic_10 на {abs(best_gain):.4f} F1. "
-            "Ни один обученный алгоритм не подтвердил преимущество над тривиальным бейзлайном."
+            f"Выбранная по validation модель {best_name} уступила periodic_10 на test на {abs(best_gain):.4f} F1. "
+            "Преимущество обученной модели над тривиальным бейзлайном не подтверждено."
         )
 
     manifest = {
@@ -264,6 +270,7 @@ def main():
             "max_detection_lag_bars": max_lag,
             "prediction_cooldown_bars": cooldown,
             "threshold_selection": "event F1 on validation",
+            "model_selection": "event F1 on validation",
         },
         "models": model_results,
         "baselines": {
@@ -271,7 +278,7 @@ def main():
             "periodic_10": {"validation": periodic_validation, "test": periodic_test},
         },
         "comparison": {
-            "best_model_by_test_f1": best_name,
+            "best_model_by_validation_f1": best_name,
             "best_f1_gain_over_periodic": round(float(best_gain), 6),
             "conclusion": conclusion,
         },

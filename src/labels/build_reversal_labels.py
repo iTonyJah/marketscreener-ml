@@ -93,7 +93,8 @@ def compute_reversal_labels_for_series(
                     last_confirmed_idx = local_idx
                     reversal[global_event_idx] = 1
                     direction[global_event_idx] = -1
-                    available[global_event_idx] = timestamps[global_confirmation_idx]
+                    # Допущение: номинальное закрытие подтверждающего бара (open_ts + 60_000 мс)
+                    available[global_event_idx] = timestamps[global_confirmation_idx] + BAR_MS
                     confirmation_lag[global_event_idx] = local_idx - extreme_idx
                     event_deadband[global_event_idx] = threshold
                     state = -1
@@ -111,7 +112,7 @@ def compute_reversal_labels_for_series(
                     last_confirmed_idx = local_idx
                     reversal[global_event_idx] = 1
                     direction[global_event_idx] = 1
-                    available[global_event_idx] = timestamps[global_confirmation_idx]
+                    available[global_event_idx] = timestamps[global_confirmation_idx] + BAR_MS
                     confirmation_lag[global_event_idx] = local_idx - extreme_idx
                     event_deadband[global_event_idx] = threshold
                     state = 1
@@ -151,7 +152,7 @@ def build_all_reversal_labels() -> None:
     lags = []
 
     for file_no, path in enumerate(files, 1):
-        df = pd.read_csv(path, usecols=ALLOWED_COLS)
+        df = pd.read_csv(path, usecols=ALLOWED_COLS, dtype={"symbol": str})
         labeled = compute_reversal_labels_for_series(
             df,
             horizon_bars=label_cfg["horizon_bars"],
@@ -182,7 +183,7 @@ def build_all_reversal_labels() -> None:
             "bullish": "SELL_HOLD -> BUY_HOLD at the confirmed lowest close",
             "bearish": "BUY_HOLD -> SELL_HOLD at the confirmed highest close",
             "event_timestamp": "extreme close that starts the opposite stable state",
-            "label_available_timestamp": "bar whose close crosses the opposite deadband",
+            "label_available_timestamp": "nominal close of the confirmation bar (open_ts + 60000 ms) whose close crosses the opposite deadband; API delivery latency is not modeled",
             "minimum_state_bars": reversal_cfg["min_state_bars"],
         },
         "deadband": {

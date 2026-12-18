@@ -92,7 +92,11 @@ def test_gap_invalidates_window_in_df():
 def test_rejected_windows(filename, expected_status, expected_reason):
     payload = _load_fixture(FIXTURES_DIR / filename)
     item = payload["items"][0]
-    service = Mock(spec=DirectionInferenceService, model_version="test")
+    service = Mock(
+        spec=DirectionInferenceService,
+        model_version="test",
+        feature_schema_version="1m-base29-v1",
+    )
 
     results = run_inference(payload, WindowValidator(), service)
 
@@ -103,6 +107,7 @@ def test_rejected_windows(filename, expected_status, expected_reason):
             "timeframe": payload["timeframe"],
             "windowEndTimestamp": item["windowEndTimestamp"],
             "model_version": service.model_version,
+            "feature_schema_version": service.feature_schema_version,
             "status": expected_status,
             "reason": expected_reason,
             "signal": None,

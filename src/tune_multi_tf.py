@@ -36,8 +36,10 @@ from src.train_multi_tf import (
     MODEL_1M_MANIFEST,
     RAW_DIR,
     build_tf_rows,
+    class_recall_and_cm,
     files_by_symbol,
     fmt_int,
+    format_cm_md,
     load_symbol_minutes,
     split_rows,
 )
@@ -163,8 +165,12 @@ def tune_timeframe(tf: str, splits: Dict[str, pd.DataFrame], configs: List[str],
 
     def evaluate(name: str, thr: float, label: str) -> dict:
         probs = models[name].predict_proba(test[FEATURE_NAMES].to_numpy())
-        res = evaluate_predictions(y_test, apply_threshold(probs, thr), dates, syms, label)
+        pred = apply_threshold(probs, thr)
+        res = evaluate_predictions(y_test, pred, dates, syms, label)
         res.pop("text_report", None)
+        per_class_recall, cm = class_recall_and_cm(y_test, pred)
+        res["per_class_recall"] = per_class_recall
+        res["confusion_matrix"] = cm
         return res
 
     test_results = {"base_raw": evaluate(configs[0], 0.0, f"{tf} {configs[0]}, без порога")}
@@ -223,7 +229,10 @@ def run() -> dict:
 
 def write_report(manifest: dict) -> None:
     res = manifest["timeframes"]
-    ref_1m = json.loads(MODEL_1M_MANIFEST.read_text(encoding="utf-8"))["test_metrics"]["lightgbm"]
+    ref_1m_manifest = json.loads(MODEL_1M_MANIFEST.read_text(encoding="utf-8"))
+    ref_1m = ref_1m_manifest["test_metrics"]["lightgbm"]
+    ref_1m_test_rows = int(ref_1m_manifest.get("split", {}).get("test_samples", 1_257_205))
+    stitched_1m_test_rows = int(res["1m"]["split_sizes"]["test"])
     base_tf = json.loads(MULTI_TF_MANIFEST.read_text(encoding="utf-8"))["timeframes"] if MULTI_TF_MANIFEST.exists() else {}
 
     trial_rows = []
@@ -242,9 +251,11 @@ def write_report(manifest: dict) -> None:
 
     def line(name: str, r: dict) -> str:
         f1 = r["per_class_f1"]
+        rec = r.get("per_class_recall")
+        rec_str = f"{rec['-1']:.4f} / {rec['1']:.4f}" if rec else "-"
         return (
             f"| {name} | **{r['macro_f1']}** | {f1['-1']} / {f1['0']} / {f1['1']} | "
-            f"{r['dynamics']['switch_rate']} | {r['dynamics']['avg_state_duration_bars']} |"
+            f"{rec_str} | {r['dynamics']['switch_rate']} | {r['dynamics']['avg_state_duration_bars']} |"
         )
 
     test_rows = [line("`1m` исходная модель (`model-manifest.json`)", ref_1m)]
@@ -255,6 +266,16 @@ def write_report(manifest: dict) -> None:
             test_rows.append(line(f"`{tf}` исходная (`A_base`, без порога)", r["test"]["base_raw"]))
             test_rows.append(line(f"`{tf}` лучшая конфигурация `{sel['config']}`, без порога", r["test"]["best_raw"]))
         test_rows.append(line(f"`{tf}` `{sel['config']}` + порог {sel['val_best_threshold']}", r["test"]["best_filtered"]))
+
+    cm_blocks = [
+        format_cm_md(
+            f"`{tf}` — `{res[tf]['selected']['config']}` + порог {res[tf]['selected']['val_best_threshold']}",
+            res[tf]["test"]["best_filtered"],
+        )
+        for tf in ["1m"] + list(TUNED_TIMEFRAMES)
+        if "confusion_matrix" in res[tf]["test"]["best_filtered"]
+    ]
+    cm_section = "\n\n".join(cm_blocks) if cm_blocks else "_Нет данных для матрицы ошибок._"
 
     artifact_rows = [
         f"| `{tf}` | `{res[tf]['artifact']['path']}` | {res[tf]['selected']['val_best_threshold']} | "
@@ -327,9 +348,25 @@ def write_report(manifest: dict) -> None:
 
 ## 4. Результаты на test
 
-| Модель | Macro F1 | F1 -1 / 0 / 1 | Доля переключений | Ср. длительность, баров |
-| :--- | :---: | :---: | :---: | :---: |
+> **Оговорка о риске пересчёта `rd_value` (по ответам заказчика от 16.12.2026):** все модели в этом
+> отчёте обучаются на 29 базовых признаках с `rd_value` из непересчитанного октябрьского архива.
+> Поскольку 16 декабря расчёт `rd_value` перевели на завершённые интервалы без пересчёта истории,
+> метрики выше отражают offline-эффект тюнинга и порога и не доказывают онлайн-качество; разбор
+> риска и сопоставимый прогон без `rd_value` (`safe`) приведены в [`reports/improved-1m.md`](improved-1m.md).
+
+| Модель | Macro F1 | F1 -1 / 0 / 1 | Recall -1 / 1 | Доля переключений | Ср. длительность, баров |
+| :--- | :---: | :---: | :---: | :---: | :---: |
 {chr(10).join(test_rows)}
+
+> **Разница числа строк `1m` на test:** исходная модель (`model-manifest.json`, без склейки суток)
+> оценена на **{fmt_int(ref_1m_test_rows)}** строках test, а эталонный прогон `1m` в этом скрипте
+> (со склейкой последовательных суток, как у `5m`/`15m`) — на **{fmt_int(stitched_1m_test_rows)}** строках
+> test (разница `+{fmt_int(stitched_1m_test_rows - ref_1m_test_rows)}` строк за счёт сохранения баров
+> на непрерывных переходах между соседними сутками без повторного прогрева).
+
+### Confusion Matrix и Recall по классам (test, выбранные конфигурации с порогом)
+
+{cm_section}
 
 ## 5. Выводы
 {chr(10).join(concl)}
@@ -337,13 +374,14 @@ def write_report(manifest: dict) -> None:
   Поэтому сравнение Macro F1 между таймфреймами показывает только порядок величин.
 
 ## 6. Ограничения
+- **Риск пересчёта `rd_value`:** модели используют `rd_*` из непересчитанных октябрьских CSV (см. [`reports/improved-1m.md`](improved-1m.md)); для боевого онлайна нужно переобучение на снимках API v2 или отказ от `rd_*`.
 - Перебор конфигураций небольшой (4 варианта). Более широкий поиск может дать еще прирост.
 - Порог выбран на 3 днях val. На других периодах оптимальный порог может отличаться.
 - `1h` не настраивался: в val около 800 строк, этого мало для выбора порога.
 
 ## 7. Сохраненные модели
-Файл содержит модель, порядок признаков и порог уверенности. Файлы не хранятся в Git,
-их создает `python -m src.tune_multi_tf`.
+Файл содержит модель, порядок признаков и порог уверенности. Модели воспроизводятся командой
+`python -m src.tune_multi_tf`.
 
 | Таймфрейм | Файл | Порог | SHA256 |
 | :--- | :--- | :---: | :--- |

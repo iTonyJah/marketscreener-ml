@@ -31,8 +31,8 @@ def _warmup(payload: dict) -> dict:
 
 
 def _stale(payload: dict) -> dict:
-    # Пакет сформирован через 10 минут после конца окна, а допустимо не больше 2 минут
-    payload["generatedAt"] = _item(payload)["windowEndTimestamp"] + 10 * 60_000
+    # Пакет сформирован через 20 минут после конца окна, а допустимо не больше 15 минут
+    payload["generatedAt"] = _item(payload)["windowEndTimestamp"] + 20 * 60_000
     return payload
 
 
@@ -63,7 +63,7 @@ SCENARIOS: Dict[str, Scenario] = {
     "ready": Scenario("Валидное окно", "64 непрерывных бара, все проверки пройдены", "OK", _keep),
     "duplicate": Scenario("Повтор окна", "Тот же конверт отправлен второй раз", "DUPLICATE", _keep, True),
     "warmup": Scenario("Прогрев", "Источник прислал state=WARMUP и только 20 баров", "WARMUP", _warmup),
-    "stale": Scenario("Устаревшее окно", "generatedAt позже конца окна на 10 минут", "STALE", _stale),
+    "stale": Scenario("Устаревшее окно", "generatedAt позже конца окна на 20 минут (лимит 15 минут)", "STALE", _stale),
     "short": Scenario("Неполное окно", "В окне 30 строк вместо 64", "INVALID", _short),
     "ohlc": Scenario("Ошибка свечи", "В последней свече high < close", "INVALID", _broken_ohlc),
     "nan": Scenario("Пропуск в данных", "В последней строке rd_value = NaN", "INVALID", _nan),

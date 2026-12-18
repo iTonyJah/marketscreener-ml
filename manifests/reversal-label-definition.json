@@ -1,12 +1,12 @@
 {
-  "generated_at_utc": "2026-12-17T14:59:33.753441+00:00",
+  "generated_at_utc": "2026-12-18T20:05:37.229864+00:00",
   "timeframe": "1m",
   "method": "causal_deadband_zigzag_with_state_hysteresis",
   "event_definition": {
     "bullish": "SELL_HOLD -> BUY_HOLD at the confirmed lowest close",
     "bearish": "BUY_HOLD -> SELL_HOLD at the confirmed highest close",
     "event_timestamp": "extreme close that starts the opposite stable state",
-    "label_available_timestamp": "bar whose close crosses the opposite deadband",
+    "label_available_timestamp": "nominal close of the confirmation bar (open_ts + 60000 ms) whose close crosses the opposite deadband; API delivery latency is not modeled",
     "minimum_state_bars": 5
   },
   "deadband": {
