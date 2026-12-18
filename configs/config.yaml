@@ -17,3 +17,6 @@ train:
   embargo_bars: 15
   sample_frac_train: 0.35   # подвыборка для быстрого и стабильного обучения на CPU (~2 млн строк)
   random_seed: 42
+
+inference:
+  confidence_threshold: 0.55

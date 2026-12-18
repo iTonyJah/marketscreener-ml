@@ -93,3 +93,58 @@ def test_valid_duplicate_and_invalid_inference():
     res2 = run_inference(payload, val)
     assert res2[0]["status"] == "DUPLICATE"
     assert res2[0]["signal"] is None
+
+
+def test_confidence_threshold_filter_applied():
+    """
+    Проверяет, что при срабатывании порога уверенности:
+    - filter_applied = True
+    - direction_state = 0 (NEUTRAL)
+    - confidence = вероятность итогового класса (NEUTRAL)
+    
+    Тест детерминированный и не зависит от .joblib файла.
+    """
+    from unittest.mock import MagicMock, patch
+    import numpy as np
+    from src.infer import DirectionInferenceService
+    
+    # Создаем сервис (без загрузки реальной модели)
+    service = DirectionInferenceService()
+    
+    # Создаем dummy-модель с фиксированными вероятностями
+    dummy_model = MagicMock()
+    # Вероятности: [SELL_HOLD=0.48, NEUTRAL=0.22, BUY_HOLD=0.30]
+    # Максимум = 0.48 (SELL_HOLD), но 0.48 < 0.55 → фильтр сработает
+    dummy_model.predict_proba.return_value = np.array([[0.48, 0.22, 0.30]])
+    
+    # Подменяем bundle на dummy-данные
+    service.bundle = {
+        "model": dummy_model,
+        "classes": [-1, 0, 1],
+        "threshold": 0.55,
+        "feature_set": "basic",  # не "extended", чтобы пошёл по базовой ветке
+    }
+    service.confidence_threshold = 0.55
+    
+    # Мокаем compute_features_from_window, чтобы она возвращала фиксированный вектор
+    with patch("src.infer.compute_features_from_window") as mock_compute:
+        mock_compute.return_value = np.zeros(29, dtype=np.float32)  # 29 признаков
+        
+        # Фиксированные входные данные (не случайные!)
+        fake_features = np.zeros((64, 6), dtype=np.float64)
+        
+        # Делаем предсказание
+        result = service.predict_window(fake_features)
+    
+    # Проверяем наличие поля filter_applied
+    assert "filter_applied" in result, "Поле filter_applied отсутствует в ответе"
+    assert isinstance(result["filter_applied"], bool), "filter_applied должен быть булевым значением"
+    
+    # Проверяем, что фильтр сработал (max_prob=0.48 < threshold=0.55)
+    assert result["filter_applied"] is True, "Фильтр должен был сработать"
+    
+    # Проверяем, что состояние NEUTRAL (0)
+    assert result["direction_state"] == 0, "При сработавшем фильтре состояние должно быть NEUTRAL (0)"
+    
+    # Проверяем confidence = вероятность итогового класса (NEUTRAL = 0.22)
+    assert result["confidence"] == 0.22, f"Confidence должен быть 0.22, получено {result['confidence']}"

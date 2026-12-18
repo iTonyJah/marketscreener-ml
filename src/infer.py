@@ -3,20 +3,32 @@ from pathlib import Path
 from typing import Optional
 import joblib
 import numpy as np
+import yaml
 
 from src.features.extended_features import compute_extended_from_window
 from src.features.feature_builder import compute_features_from_window
 from src.service.validator import InferenceEnvelope, WindowValidator
 
 MODEL_PATH = Path("artifacts/model_lgbm_1m.joblib")
+CONFIG_PATH = Path("configs/config.yaml")
 LABEL_MAP = {-1: "SELL_HOLD", 0: "NEUTRAL", 1: "BUY_HOLD"}
 
 
 class DirectionInferenceService:
-    def __init__(self, model_path: Path = MODEL_PATH):
+    def __init__(self, model_path: Path = MODEL_PATH, config_path: Path = CONFIG_PATH):
         self.model_path = model_path
         self.bundle: Optional[dict] = None
         self.model_version = "0.1.0-stub"
+
+        # Загружаем порог уверенности из конфига
+        if config_path.exists():
+            cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+            self.confidence_threshold = float(
+                cfg.get("inference", {}).get("confidence_threshold", 0.55)
+            )
+        else:
+            self.confidence_threshold = 0.55
+
         if self.model_path.exists():
             self.bundle = joblib.load(self.model_path)
             self.model_version = self.bundle.get("model_version", "0.1.0-lgbm-1m")
@@ -30,6 +42,7 @@ class DirectionInferenceService:
                 "confidence": 1.0,
                 "probabilities": {"SELL_HOLD": 0.0, "NEUTRAL": 1.0, "BUY_HOLD": 0.0},
                 "price": last_close,
+                "reason": "MODEL_NOT_LOADED",
             }
 
         if self.bundle.get("feature_set") == "extended":
@@ -39,24 +52,40 @@ class DirectionInferenceService:
             feat_vec = feats[self.bundle["feature_names"]].to_numpy().reshape(1, -1).astype(np.float32)
         else:
             feat_vec = compute_features_from_window(features).reshape(1, -1).astype(np.float32)
+        
         model = self.bundle["model"]
         probs = model.predict_proba(feat_vec)[0]  # порядок классов: [-1, 0, 1]
-        best_idx = int(np.argmax(probs))
-        state = int(self.bundle["classes"][best_idx])
-        # Слабый сигнал BUY/SELL заменяем на NEUTRAL. У исходной модели порога нет (0.0)
-        if probs[best_idx] < self.bundle.get("threshold", 0.0):
-            state, best_idx = 0, 1
+
+        # Каузальный фильтр уверенности
+        best_idx = int(np.argmax(probs)) 
+        max_prob = float(probs[best_idx])
+        
+        # Берем порог: из модели (если есть), иначе из конфига
+        threshold = float(self.bundle.get("threshold", self.confidence_threshold))
+    
+        filter_applied = False
+        final_idx = best_idx
+        
+        # Применяем порог ТОЛЬКО к активным классам (индекс != 1, т.е. не NEUTRAL)
+        if best_idx != 1 and max_prob < threshold:
+            final_idx = 1  # Принудительно NEUTRAL
+            filter_applied = True
+        
+        state = int(self.bundle["classes"][final_idx])
+        # Confidence - это вероятность ИТОГОВОГО выбранного класса
+        final_confidence = float(probs[final_idx])
 
         return {
             "direction_state": state,
             "direction_label": LABEL_MAP[state],
-            "confidence": round(float(probs[best_idx]), 4),
+            "confidence": round(final_confidence, 4),
             "probabilities": {
                 "SELL_HOLD": round(float(probs[0]), 4),
                 "NEUTRAL": round(float(probs[1]), 4),
                 "BUY_HOLD": round(float(probs[2]), 4),
             },
             "price": last_close,
+            "filter_applied": filter_applied,
         }
 
 
