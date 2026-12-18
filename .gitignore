@@ -1,8 +1,10 @@
 /data/
-artifacts/
+artifacts/*
+!artifacts/*.joblib
 __pycache__/
 *.pyc
 .pytest_cache/
 .env
 .venv/
+.venv_clean/
 .vscode/

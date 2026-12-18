@@ -18,10 +18,11 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import yaml
-from sklearn.metrics import f1_score
+from sklearn.metrics import confusion_matrix, f1_score, recall_score
 
 from src.evaluate import evaluate_predictions
 from src.features.extended_features import (
+    BAR_MS,
     FULL_FEATURES,
     PRICE_FEATURES,
     SAFE_FEATURES,
@@ -39,6 +40,7 @@ MODEL_PATHS = {
     "full": Path("artifacts/model_lgbm_1m_full.joblib"),
     "safe": Path("artifacts/model_lgbm_1m_safe.joblib"),
 }
+CLASSES = [-1, 0, 1]
 
 COMMON = dict(
     objective="multiclass",
@@ -84,11 +86,36 @@ def build_day(args: Tuple[str, pd.DataFrame]) -> pd.DataFrame:
     return out
 
 
-def build_splits(train_end: str, val_end: str, sample_frac: float, seed: int) -> Dict[str, pd.DataFrame]:
-    labels = load_labels()[["timestamp", "date", "symbol", "target"]]
-    is_train = labels["date"] <= train_end
+def build_splits(
+    train_end: str,
+    val_end: str,
+    sample_frac: float,
+    seed: int,
+    embargo_bars: int = 0,
+) -> Dict[str, pd.DataFrame]:
+    labels = load_labels()[["timestamp", "date", "symbol", "target", "label_available_timestamp"]]
+    train_labels = labels[labels["date"] <= train_end]
+    val_labels = labels[(labels["date"] > train_end) & (labels["date"] <= val_end)]
+    test_labels = labels[labels["date"] > val_end]
+
+    embargo_ms = embargo_bars * BAR_MS
+    val_boundary_ts = int((pd.Timestamp(train_end, tz="UTC") + pd.Timedelta(days=1)).timestamp() * 1000)
+    test_boundary_ts = int((pd.Timestamp(val_end, tz="UTC") + pd.Timedelta(days=1)).timestamp() * 1000)
+    val_start_ts = min(val_boundary_ts, int(val_labels["timestamp"].min())) if not val_labels.empty else val_boundary_ts
+    test_start_ts = min(test_boundary_ts, int(test_labels["timestamp"].min())) if not test_labels.empty else test_boundary_ts
+
+    train_before, val_before = len(train_labels), len(val_labels)
+    train_labels = train_labels[train_labels["label_available_timestamp"] <= val_start_ts - embargo_ms]
+    val_labels = val_labels[val_labels["label_available_timestamp"] <= test_start_ts - embargo_ms]
+    print(
+        f"   Purge + embargo ({embargo_bars} баров): отсечено "
+        f"train={train_before - len(train_labels):,}, val={val_before - len(val_labels):,}"
+    )
+
     # Та же подвыборка train, что и в src/train.py
-    needed = pd.concat([labels[is_train].sample(frac=sample_frac, random_state=seed), labels[~is_train]])
+    if sample_frac < 1.0:
+        train_labels = train_labels.sample(frac=sample_frac, random_state=seed)
+    needed = pd.concat([train_labels, val_labels, test_labels], ignore_index=True)
     jobs = [(day, grp) for day, grp in needed.groupby("date", sort=True)]
     with ProcessPoolExecutor(WORKERS) as pool:
         rows = pd.concat(pool.map(build_day, jobs), ignore_index=True)
@@ -108,7 +135,7 @@ def apply_threshold(probs: np.ndarray, thr: float) -> np.ndarray:
 
 def best_threshold(probs: np.ndarray, y: np.ndarray) -> Tuple[float, float]:
     scores = [
-        f1_score(y, apply_threshold(probs, thr), labels=[-1, 0, 1], average="macro", zero_division=0)
+        f1_score(y, apply_threshold(probs, thr), labels=CLASSES, average="macro", zero_division=0)
         for thr in THRESHOLDS
     ]
     best = int(np.argmax(scores))
@@ -131,11 +158,67 @@ def direction_accuracy(y: np.ndarray, pred: np.ndarray) -> float:
     return round(float(np.mean(y[both] == pred[both])), 4) if both.any() else 0.0
 
 
+def class_recall_and_cm(y_true: np.ndarray, y_pred: np.ndarray) -> Tuple[Dict[str, float], List[List[int]]]:
+    recalls = recall_score(y_true, y_pred, labels=CLASSES, average=None, zero_division=0)
+    cm = confusion_matrix(y_true, y_pred, labels=CLASSES)
+    per_class_recall = {str(cls): round(float(val), 4) for cls, val in zip(CLASSES, recalls)}
+    return per_class_recall, cm.astype(int).tolist()
+
+
+def evaluate_utc_boundaries(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    hour_utc: np.ndarray,
+    minute_of_hour: np.ndarray,
+) -> Dict[str, dict]:
+    """Сравнивает качество на границах 00:00, 04:00, 08:00 UTC, всех 4h границах и внутри дня."""
+    h = np.asarray(hour_utc, dtype=int)
+    m = np.asarray(minute_of_hour, dtype=int)
+    is_4h = (m == 0) & (h % 4 == 0)
+    slices = {
+        "00:00 UTC": (h == 0) & (m == 0),
+        "04:00 UTC": (h == 4) & (m == 0),
+        "08:00 UTC": (h == 8) & (m == 0),
+        "Границы 00/04/08 UTC (итого)": (m == 0) & np.isin(h, [0, 4, 8]),
+        "Все 4h границы (00..20 UTC)": is_4h,
+        "Внутри дня (вне 4h границ)": ~is_4h,
+    }
+    out: Dict[str, dict] = {}
+    for label, mask in slices.items():
+        n = int(mask.sum())
+        if n == 0:
+            out[label] = {
+                "rows": 0,
+                "macro_f1": None,
+                "recall_-1": None,
+                "recall_1": None,
+                "direction_accuracy": None,
+            }
+            continue
+        yt, yp = y_true[mask], y_pred[mask]
+        rec = recall_score(yt, yp, labels=CLASSES, average=None, zero_division=0)
+        out[label] = {
+            "rows": n,
+            "macro_f1": round(float(f1_score(yt, yp, labels=CLASSES, average="macro", zero_division=0)), 4),
+            "recall_-1": round(float(rec[0]), 4),
+            "recall_1": round(float(rec[2]), 4),
+            "direction_accuracy": direction_accuracy(yt, yp),
+        }
+    return out
+
+
 def run() -> dict:
     cfg = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))["train"]
     seed = int(cfg.get("random_seed", 42))
+    embargo_bars = int(cfg.get("embargo_bars", 0))
     print("1/4 Расчет признаков...")
-    splits = build_splits(cfg["train_end_date"], cfg["val_end_date"], float(cfg["sample_frac_train"]), seed)
+    splits = build_splits(
+        cfg["train_end_date"],
+        cfg["val_end_date"],
+        float(cfg["sample_frac_train"]),
+        seed,
+        embargo_bars=embargo_bars,
+    )
     train, val, test = splits["train"], splits["val"], splits["test"]
     print({k: len(v) for k, v in splits.items()})
 
@@ -159,6 +242,8 @@ def run() -> dict:
 
     print("3/4 Оценка full и safe на test...")
     y_test = test["target"].to_numpy()
+    test_hours = test["hour_utc"].to_numpy()
+    test_minutes = test["minute_of_hour"].to_numpy()
     test_metrics, artifacts = {}, {}
     for name, model in models.items():
         cols, thr = FEATURE_SETS[name], trials[name]["threshold"]
@@ -166,6 +251,10 @@ def run() -> dict:
         res = evaluate_predictions(y_test, pred, test["date"].to_numpy(), test["symbol"].to_numpy(), name)
         res.pop("text_report", None)
         res["direction_accuracy"] = direction_accuracy(y_test, pred)
+        per_class_recall, cm = class_recall_and_cm(y_test, pred)
+        res["per_class_recall"] = per_class_recall
+        res["confusion_matrix"] = cm
+        res["utc_boundary_metrics"] = evaluate_utc_boundaries(y_test, pred, test_hours, test_minutes)
         test_metrics[name] = res
         MODEL_PATHS[name].parent.mkdir(parents=True, exist_ok=True)
         joblib.dump({
@@ -173,15 +262,19 @@ def run() -> dict:
             "feature_names": cols,
             "feature_set": "extended",
             "threshold": thr,
-            "classes": [-1, 0, 1],
+            "classes": CLASSES,
             "model_version": f"0.2.0-lgbm-1m-{name}",
         }, MODEL_PATHS[name])
         artifacts[name] = {"path": MODEL_PATHS[name].as_posix(), "sha256": sha256_file(MODEL_PATHS[name])}
-        print(f"   {name}: Macro F1 = {res['macro_f1']}")
+        print(
+            f"   {name}: Macro F1 = {res['macro_f1']}, "
+            f"Recall(-1/1) = {per_class_recall['-1']} / {per_class_recall['1']}"
+        )
 
     manifest = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "selection": "threshold and trees chosen on val; only full and safe are evaluated on test",
+        "embargo_bars": embargo_bars,
         "params": PARAMS,
         "split_sizes": {k: int(len(v)) for k, v in splits.items()},
         "feature_sets": FEATURE_SETS,
@@ -193,6 +286,31 @@ def run() -> dict:
     print("4/4 Отчет...")
     write_report(manifest)
     return manifest
+
+
+def _format_cm_md(title: str, res: dict) -> str:
+    cm = res["confusion_matrix"]
+    rec = res["per_class_recall"]
+    return (
+        f"### {title}\n"
+        f"- Recall по классам: `-1` (SELL_HOLD) = **{rec['-1']:.4f}**, "
+        f"`0` (NEUTRAL) = **{rec['0']:.4f}**, `1` (BUY_HOLD) = **{rec['1']:.4f}**\n\n"
+        "| Истина \\ Прогноз | `-1` (SELL) | `0` (NEUTRAL) | `1` (BUY) |\n"
+        "| :--- | :---: | :---: | :---: |\n"
+        f"| **`-1` (SELL)** | {cm[0][0]:,} | {cm[0][1]:,} | {cm[0][2]:,} |\n"
+        f"| **`0` (NEUTRAL)** | {cm[1][0]:,} | {cm[1][1]:,} | {cm[1][2]:,} |\n"
+        f"| **`1` (BUY)** | {cm[2][0]:,} | {cm[2][1]:,} | {cm[2][2]:,} |"
+    )
+
+
+def _fmt_opt(val) -> str:
+    return "—" if val is None else f"{val:.4f}"
+
+
+def _fmt_boundary_recall(row: dict) -> str:
+    if row["rows"] == 0:
+        return "—"
+    return f"{row['recall_-1']:.4f} / {row['recall_1']:.4f}"
 
 
 def write_report(m: dict) -> None:
@@ -208,8 +326,12 @@ def write_report(m: dict) -> None:
 
     def line(title: str, r: dict) -> str:
         f1 = r["per_class_f1"]
-        return (f"| {title} | **{r['macro_f1']}** | {f1['-1']} / {f1['0']} / {f1['1']} | "
-                f"{r['dynamics']['switch_rate']} | {r.get('direction_accuracy', '-')} |")
+        rec = r.get("per_class_recall")
+        rec_str = f"{rec['-1']:.4f} / {rec['1']:.4f}" if rec else "-"
+        return (
+            f"| {title} | **{r['macro_f1']}** | {f1['-1']} / {f1['0']} / {f1['1']} | "
+            f"{rec_str} | {r['dynamics']['switch_rate']} | {r.get('direction_accuracy', '-')} |"
+        )
 
     test_rows = "\n".join([
         line("Всегда NEUTRAL", base["majority_baseline"]),
@@ -218,6 +340,18 @@ def write_report(m: dict) -> None:
         line("**full**: с `rd_value`", full),
         line("**safe**: без `rd_value`", safe),
     ])
+
+    boundary_rows = "\n".join(
+        f"| {slice_name} | {full['utc_boundary_metrics'][slice_name]['rows']:,} | "
+        f"{_fmt_opt(full['utc_boundary_metrics'][slice_name]['macro_f1'])} | "
+        f"{_fmt_boundary_recall(full['utc_boundary_metrics'][slice_name])} | "
+        f"{_fmt_opt(full['utc_boundary_metrics'][slice_name]['direction_accuracy'])} | "
+        f"{_fmt_opt(safe['utc_boundary_metrics'][slice_name]['macro_f1'])} | "
+        f"{_fmt_boundary_recall(safe['utc_boundary_metrics'][slice_name])} | "
+        f"{_fmt_opt(safe['utc_boundary_metrics'][slice_name]['direction_accuracy'])} |"
+        for slice_name in full["utc_boundary_metrics"]
+    )
+
     pos = rd["corr_drd_future_return_by_position_in_5m_bar"]
     cols = list(pos["0"])
     pos_rows = "\n".join(f"| {p} | " + " | ".join(str(r[c]) for c in cols) + " |" for p, r in pos.items())
@@ -232,19 +366,25 @@ def write_report(m: dict) -> None:
 
 ## 1. Цель
 Улучшить Macro F1 модели `1m` (исходное значение {base['lightgbm']['macro_f1']}) и проверить,
-можно ли доверять полученному приросту.
+можно ли доверять полученному приросту в онлайн-режиме.
 
-## 2. Главный вывод
-**Колонка `rd_value` в исторических данных содержит информацию о будущих ценах.**
-Поэтому Macro F1 всех моделей с `rd_value` завышен. Это относится и к исходной модели,
-и к модели `full` из этого отчета.
-Честной оценкой качества мы считаем результат модели `safe`: Macro F1 = {safe['macro_f1']} на test.
+## 2. Главный вывод (актуализировано по ответам заказчика от 16.12.2026)
+**Колонка `rd_value` в исторических октябрьских CSV содержит информацию из незавершённых старших интервалов.**
+В финальных ответах от 16.12.2026 заказчик подтвердил, что в исторических CSV старший бар мог
+учитываться с начала интервала; **16 декабря расчёт `rd_value` в API перевели на завершённые интервалы,
+однако исторические октябрьские CSV не пересчитывались**, а окончательность `rd_value` в `v1` по-прежнему
+не гарантируется.
+
+Поэтому метрики всех моделей с `rd_value` (исходной `1m` и `full`) на архиве завышены и **не могут
+считаться доказательством онлайн-качества**. Честным ориентиром для онлайна служит модель `safe`
+(без `rd_value`): **Macro F1 = {safe['macro_f1']}** на test (Recall `-1` = {safe['per_class_recall']['-1']:.4f},
+Recall `1` = {safe['per_class_recall']['1']:.4f}).
 
 ## 3. Проверка rd_value
 Скрипт `src/data/check_rd_value.py` использует только даты `{rd['dates']}`.
 Он считает корреляцию Спирмена между изменением `rd_value` на минуте t и доходностью следующих минут.
 
-Корреляция с доходностью минут t+1..t+6. Строки - позиция минуты внутри бара `5m`:
+Корреляция с доходностью минут t+1..t+6. Строки — позиция минуты внутри бара `5m`:
 
 | Позиция | {' | '.join(cols)} |
 | :---: |{' :---: |' * len(cols)}
@@ -259,17 +399,18 @@ def write_report(m: dict) -> None:
 | :---: | :---: | :---: | :---: |
 {ladder_rows}
 
-Вероятное объяснение: `rd_value` собран из нескольких таймфреймов. Исторические значения
-старших баров взяты вместе с их закрытием и записаны на все минуты бара.
-Формула индикатора нам не известна, поэтому это объяснение остается предположением.
+**Подтверждённый механизм (ответы заказчика от 16.12.2026):** `rd_value` объединяет отклонения цен от
+средних на нескольких таймфреймах. В исторических CSV старший бар мог учитываться с начала интервала,
+а в полночь (`00:00 UTC`), `04:00` и `08:00 UTC` совпадают границы нескольких старших интервалов (4h/12h/24h),
+вызывая скачки `|ΔRD|` даже при неизменной минутной цене.
 
 ## 4. Метод
 1. Добавлены {len(WINDOW_FEATURES)} признаков окна (RSI, диапазоны, VWAP, объем) и 2 признака времени.
    Все они считаются по прошлым и текущему закрытому бару.
 2. Модель LightGBM увеличена: {', '.join(f'{k}={v}' for k, v in m['params'].items())}.
 3. Порог уверенности выбран по Macro F1 на val. Слабые прогнозы BUY/SELL заменяются на NEUTRAL.
-4. Сплит и подвыборка train те же, что у исходной модели.
-5. На test оценены только две модели: `full` и `safe`.
+4. Хронологический сплит совпадает с `src/train.py`, на границах `train/val` и `val/test` применён purge + embargo (`embargo_bars = {m.get('embargo_bars', 0)}`).
+5. На test оценены только две сопоставимые модели на одном разбиении: `full` (с `rd_value`) и `safe` (без `rd_value`).
 
 ## 5. Сравнение наборов признаков на val
 
@@ -277,34 +418,43 @@ def write_report(m: dict) -> None:
 | :--- | :---: | :---: | :---: | :---: | :---: |
 {val_rows}
 
-Точность направления - доля верных знаков среди баров, где и метка, и прогноз не NEUTRAL.
-Случайный выбор дает около 0.5. Значение выше 0.9 на горизонте 10 минут неправдоподобно
-для реального рынка. Именно оно стало причиной проверки `rd_value`.
+Точность направления — доля верных знаков среди баров, где и метка, и прогноз не NEUTRAL.
+Случайный выбор дает около 0.5. Значение выше 0.9 на горизонте 10 минут для `full` объясняется
+подглядыванием `rd_value` в историческом архиве; у честной модели `safe` точность направления — {m['val_trials']['safe']['val_direction_accuracy']}.
 
 ## 6. Результаты на test
 
-| Модель | Macro F1 | F1 -1 / 0 / 1 | Доля переключений | Точность направления |
-| :--- | :---: | :---: | :---: | :---: |
+| Модель | Macro F1 | F1 -1 / 0 / 1 | Recall -1 / 1 | Доля переключений | Точность направления |
+| :--- | :---: | :---: | :---: | :---: | :---: |
 {test_rows}
 
+## 6.1. Confusion Matrix и Recall по классам (test)
+
+{_format_cm_md("Модель `full` (с `rd_value`, offline-ориентир с риском пересчёта)", full)}
+
+{_format_cm_md("Модель `safe` (без `rd_value`, честный онлайн-ориентир)", safe)}
+
+## 6.2. Качество на границах 00:00 / 04:00 / 08:00 UTC vs внутри дня (test)
+
+| Срез UTC | Строк | `full` Macro F1 | `full` Recall `-1` / `1` | `full` DirAcc | `safe` Macro F1 | `safe` Recall `-1` / `1` | `safe` DirAcc |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+{boundary_rows}
+
+> **Примечание по `00:00 UTC`:** суточные CSV не склеиваются через границу суток, а для расчёта признаков требуется 64 последовательные минуты (`00:00–01:02 UTC` уходят на прогрев), поэтому в несклеенной суточной выборке `test` ровно `0` строк на `00:00 UTC`. Сравнение скачков на границах `04:00` и `08:00 UTC` (и всех `4h`-границах) против внутридневных баров показывает вклад граничных эффектов `rd_value` в `full` и их отсутствие в `safe`.
+
 ## 7. Как использовать
-- Сервис по-прежнему загружает исходную модель. Новые модели сохраняются отдельно:
+- Новые модели сохраняются отдельно:
   `{MODEL_PATHS['full'].as_posix()}` и `{MODEL_PATHS['safe'].as_posix()}`.
-- Чтобы запустить новую модель, передайте путь: `DirectionInferenceService(Path("{MODEL_PATHS['safe'].as_posix()}"))`.
+- Чтобы запустить честную онлайн-модель без `rd_value`, передайте путь:
+  `DirectionInferenceService(Path("{MODEL_PATHS['safe'].as_posix()}"))`.
   Сервис сам посчитает нужные признаки и применит порог из файла модели.
 
-## 8. Ограничения
-- Если в реальном времени `rd_value` считается по незакрытым барам, качество `full` и исходной модели
-  будет ниже, чем на истории. Величину падения по этим данным оценить нельзя.
-- Значимая часть эффекта времени в `full` может быть связана с утечкой: минута часа
-  показывает модели, где начинается старший бар.
-- Порог выбран на трех днях val, данные покрывают один месяц.
-- Метрики не учитывают комиссии и размер движения цены.
-
-## 9. Следующие шаги
-1. Спросить у заказчика, как считается `rd_value` на истории и в реальном времени.
-2. Запросить значения `rd_value`, записанные в момент закрытия минутного бара.
-3. После этого повторить обучение с `rd_value`.
+## 8. Ограничения и статус после ответов заказчика (16.12.2026)
+- После обновления API 16 декабря расчёт `rd_value` использует завершённые интервалы, но архив октября не пересчитывался, а в `v1` окончательность `rd_value` всё ещё не гарантируется. Поэтому `full` и базовая `1m` модель не могут переноситься в онлайн без повторного обучения на чистых снимках `v2`.
+- Значимая часть эффекта признаков времени в `full` связана с тем, что минута часа указывает на границы старших баров в архиве.
+- Порог выбран на трёх днях `val`, данные покрывают один месяц (октябрь 2026).
+- Метрики не учитывают комиссии, проскальзывание и размер движения цены.
+- **План на переход к API v2:** до появления `v2` (сохраняющего `rd_value`, доступный строго в момент прогноза) сохранять сырой ответ API вместе с `received_at_utc`, а в качестве рабочей модели без риска пересчёта использовать `safe`.
 """
     REPORT_PATH.write_text(report, encoding="utf-8")
     print(f"Манифест: {MANIFEST_PATH}, отчет: {REPORT_PATH}")

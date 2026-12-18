@@ -1,4 +1,5 @@
 {
+  "contractVersion": "model-window-64x6-v1",
   "timeframe": "1m",
   "lookbackSteps": 64,
   "featureColumns": [
@@ -9,12 +10,16 @@
     "close",
     "volume"
   ],
-  "generatedAt": 1790817185000,
+  "generatedAt": 1790817245000,
   "items": [
     {
       "symbol": "0G",
       "state": "READY",
+      "reason": null,
+      "windowStartTimestamp": 1790813400000,
       "windowEndTimestamp": 1790817180000,
+      "pointsCollected": 64,
+      "expectedPoints": 64,
       "features": [
         [
           -5.4973016,

@@ -64,7 +64,7 @@ def test_reversal_inference_handles_warmup_stale_invalid_and_duplicate():
     assert warmup["status"] == "WARMUP"
 
     stale_payload = copy.deepcopy(payload)
-    stale_payload["generatedAt"] = stale_payload["items"][0]["windowEndTimestamp"] + 120_001
+    stale_payload["generatedAt"] = stale_payload["items"][0]["windowEndTimestamp"] + 900_001
     stale = run_reversal_inference(stale_payload, WindowValidator(), service)[0]
     assert stale["status"] == "STALE"
 

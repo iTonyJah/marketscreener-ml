@@ -1,6 +1,7 @@
 {
-  "generated_at_utc": "2026-12-15T19:04:05.866476+00:00",
+  "generated_at_utc": "2026-12-18T20:43:30.083664+00:00",
   "selection": "threshold and trees chosen on val; only full and safe are evaluated on test",
+  "embargo_bars": 15,
   "params": {
     "n_estimators": 800,
     "learning_rate": 0.05,
@@ -8,8 +9,8 @@
     "min_child_samples": 500
   },
   "split_sizes": {
-    "train": 1913712,
-    "val": 930851,
+    "train": 1912518,
+    "val": 927341,
     "test": 1257205
   },
   "feature_sets": {
@@ -188,122 +189,220 @@
       "num_features": 29,
       "best_iteration": 800,
       "threshold": 0.57,
-      "val_macro_f1": 0.5345,
-      "val_direction_accuracy": 0.9385
+      "val_macro_f1": 0.5343,
+      "val_direction_accuracy": 0.9395
     },
     "base29_window": {
       "num_features": 41,
       "best_iteration": 800,
       "threshold": 0.57,
-      "val_macro_f1": 0.5415,
-      "val_direction_accuracy": 0.94
+      "val_macro_f1": 0.5417,
+      "val_direction_accuracy": 0.9401
     },
     "full": {
       "num_features": 43,
       "best_iteration": 800,
       "threshold": 0.58,
-      "val_macro_f1": 0.5652,
-      "val_direction_accuracy": 0.9576
+      "val_macro_f1": 0.5653,
+      "val_direction_accuracy": 0.957
     },
     "price_only": {
       "num_features": 16,
       "best_iteration": 800,
       "threshold": 0.38,
-      "val_macro_f1": 0.3649,
-      "val_direction_accuracy": 0.531
+      "val_macro_f1": 0.3663,
+      "val_direction_accuracy": 0.539
     },
     "safe": {
       "num_features": 30,
       "best_iteration": 800,
       "threshold": 0.41,
-      "val_macro_f1": 0.3693,
-      "val_direction_accuracy": 0.5385
+      "val_macro_f1": 0.3698,
+      "val_direction_accuracy": 0.5364
     }
   },
   "test_metrics": {
     "full": {
       "model_name": "full",
       "samples": 1257205,
-      "macro_f1": 0.5724,
+      "macro_f1": 0.5711,
       "per_class_f1": {
-        "-1": 0.4543,
-        "0": 0.8013,
-        "1": 0.4617
+        "-1": 0.4523,
+        "0": 0.8009,
+        "1": 0.4602
       },
       "predicted_distribution_pct": {
-        "-1": 13.0,
-        "0": 73.95,
-        "1": 13.05
+        "-1": 12.98,
+        "0": 74.02,
+        "1": 13.0
       },
       "confusion_matrix": [
         [
-          79140,
-          102522,
-          3237
+          78729,
+          102976,
+          3194
         ],
         [
-          81131,
-          730121,
-          81509
+          81306,
+          730146,
+          81309
         ],
         [
           3210,
-          97015,
-          79320
+          97430,
+          78905
         ]
       ],
       "dynamics": {
-        "switch_rate": 0.2455,
-        "avg_state_duration_bars": 4.06
+        "switch_rate": 0.2461,
+        "avg_state_duration_bars": 4.05
       },
-      "direction_accuracy": 0.9609
+      "direction_accuracy": 0.961,
+      "per_class_recall": {
+        "-1": 0.4258,
+        "0": 0.8179,
+        "1": 0.4395
+      },
+      "utc_boundary_metrics": {
+        "00:00 UTC": {
+          "rows": 0,
+          "macro_f1": null,
+          "recall_-1": null,
+          "recall_1": null,
+          "direction_accuracy": null
+        },
+        "04:00 UTC": {
+          "rows": 946,
+          "macro_f1": 0.524,
+          "recall_-1": 0.7788,
+          "recall_1": 0.5071,
+          "direction_accuracy": 0.9212
+        },
+        "08:00 UTC": {
+          "rows": 946,
+          "macro_f1": 0.4566,
+          "recall_-1": 0.476,
+          "recall_1": 0.6265,
+          "direction_accuracy": 0.8173
+        },
+        "Границы 00/04/08 UTC (итого)": {
+          "rows": 1892,
+          "macro_f1": 0.491,
+          "recall_-1": 0.5706,
+          "recall_1": 0.5516,
+          "direction_accuracy": 0.8646
+        },
+        "Все 4h границы (00..20 UTC)": {
+          "rows": 4489,
+          "macro_f1": 0.4971,
+          "recall_-1": 0.5479,
+          "recall_1": 0.6832,
+          "direction_accuracy": 0.8888
+        },
+        "Внутри дня (вне 4h границ)": {
+          "rows": 1252716,
+          "macro_f1": 0.5714,
+          "recall_-1": 0.4253,
+          "recall_1": 0.4387,
+          "direction_accuracy": 0.9614
+        }
+      }
     },
     "safe": {
       "model_name": "safe",
       "samples": 1257205,
       "macro_f1": 0.3735,
       "per_class_f1": {
-        "-1": 0.2139,
-        "0": 0.7316,
-        "1": 0.175
+        "-1": 0.2132,
+        "0": 0.7291,
+        "1": 0.1783
       },
       "predicted_distribution_pct": {
-        "-1": 15.44,
-        "0": 70.26,
-        "1": 14.3
+        "-1": 15.51,
+        "0": 69.8,
+        "1": 14.69
       },
       "confusion_matrix": [
         [
-          40537,
-          116577,
-          27785
+          40487,
+          116200,
+          28212
         ],
         [
-          122516,
-          649673,
-          120572
+          123401,
+          645353,
+          124007
         ],
         [
-          31093,
-          117007,
-          31445
+          31085,
+          115983,
+          32477
         ]
       ],
       "dynamics": {
-        "switch_rate": 0.1886,
-        "avg_state_duration_bars": 5.29
+        "switch_rate": 0.1913,
+        "avg_state_duration_bars": 5.21
       },
-      "direction_accuracy": 0.5501
+      "direction_accuracy": 0.5517,
+      "per_class_recall": {
+        "-1": 0.219,
+        "0": 0.7229,
+        "1": 0.1809
+      },
+      "utc_boundary_metrics": {
+        "00:00 UTC": {
+          "rows": 0,
+          "macro_f1": null,
+          "recall_-1": null,
+          "recall_1": null,
+          "direction_accuracy": null
+        },
+        "04:00 UTC": {
+          "rows": 946,
+          "macro_f1": 0.3187,
+          "recall_-1": 0.6346,
+          "recall_1": 0.0857,
+          "direction_accuracy": 0.5132
+        },
+        "08:00 UTC": {
+          "rows": 946,
+          "macro_f1": 0.3665,
+          "recall_-1": 0.1572,
+          "recall_1": 0.1928,
+          "direction_accuracy": 0.5714
+        },
+        "Границы 00/04/08 UTC (итого)": {
+          "rows": 1892,
+          "macro_f1": 0.3454,
+          "recall_-1": 0.3063,
+          "recall_1": 0.1256,
+          "direction_accuracy": 0.535
+        },
+        "Все 4h границы (00..20 UTC)": {
+          "rows": 4489,
+          "macro_f1": 0.3493,
+          "recall_-1": 0.2274,
+          "recall_1": 0.3202,
+          "direction_accuracy": 0.5316
+        },
+        "Внутри дня (вне 4h границ)": {
+          "rows": 1252716,
+          "macro_f1": 0.3736,
+          "recall_-1": 0.2189,
+          "recall_1": 0.1804,
+          "direction_accuracy": 0.5518
+        }
+      }
     }
   },
   "artifacts": {
     "full": {
       "path": "artifacts/model_lgbm_1m_full.joblib",
-      "sha256": "4c5ca83c04ff2d8180f9a2d3c4623a5d4c719667d9e524a9b682079e1f909f3f"
+      "sha256": "96dee3c24aec73f6abd5c4f2e760624a59802ae9ec18007ff9b06a2c0f339c9a"
     },
     "safe": {
       "path": "artifacts/model_lgbm_1m_safe.joblib",
-      "sha256": "1a1dbeef04989b045bc3a3d86bf6dd0569226ea2d1ef539c3fc860da6638d031"
+      "sha256": "3edb93dc3b02e073bcaae8015905eded083ddb18603a446409498e88a5a3ed7d"
     }
   }
 }

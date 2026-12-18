@@ -33,9 +33,10 @@ def test_deadband_reversal_labels_record_extreme_and_confirmation():
     assert (events["label_available_timestamp"] > events["timestamp"]).all()
     assert events["confirmation_lag_bars"].tolist() == [1, 1]
     assert not result.loc[10:, "label_valid"].any()
+    # Допущение: номинальное закрытие подтверждающего бара наступает через (confirmation_lag_bars + 1) * 60_000 мс
     np.testing.assert_array_equal(
         events["label_available_timestamp"] - events["timestamp"],
-        events["confirmation_lag_bars"] * 60_000,
+        (events["confirmation_lag_bars"] + 1) * 60_000,
     )
 
 

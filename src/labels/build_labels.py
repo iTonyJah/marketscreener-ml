@@ -68,7 +68,11 @@ def compute_labels_for_series(
     out["fwd_return"] = np.where(valid_mask, fwd_return, np.nan)
     out["deadband"] = deadband
     out["target"] = label
-    out["label_available_timestamp"] = np.where(valid_mask, out["timestamp"] + horizon_bars * bar_ms, np.nan)
+    # Допущение: номинальное закрытие подтверждающего бара (t + horizon_bars) + bar_ms;
+    # фактическое время доставки API не моделируется.
+    out["label_available_timestamp"] = np.where(
+        valid_mask, out["timestamp"] + (horizon_bars + 1) * bar_ms, np.nan
+    )
     return out
 
 
@@ -135,7 +139,11 @@ def build_all_labels() -> None:
             "signal_barrier_used": False,
             "cross_day_stitching": False,
             "cross_gap_stitching": False,
-            "label_available_timestamp_formula": "timestamp + horizon_bars * 60000",
+            "label_available_timestamp_formula": "timestamp + (horizon_bars + 1) * bar_ms",
+            "label_available_timestamp_assumption": (
+                "Расчёт по номинальному закрытию подтверждающего бара (open_ts + bar_ms); "
+                "фактическая задержка доставки API не гарантируется."
+            ),
         },
         "stats": {
             "valid_labeled_rows": total_valid,

@@ -46,9 +46,12 @@ def resample_ohlcv(df: pd.DataFrame, timeframe: int) -> pd.DataFrame:
     })
 
 
+OHLCV_READ_COLS = ["timestamp", "open", "high", "low", "close", "volume", "rd_value"]
+
+
 def iter_ohlcv(timeframe: int = 5):
     for path in sorted(RAW_DIR.rglob("*.csv")):
-        df = pd.read_csv(path)
+        df = pd.read_csv(path, usecols=OHLCV_READ_COLS)
         yield path.parent.name, path.stem, resample_ohlcv(df, timeframe)
 
 

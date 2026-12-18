@@ -68,7 +68,7 @@ LightGBM уступил periodic_10 на 0.3939 F1. Преимущество н�
 
 ## 8. Риск rd_value
 
-Заказчик подтвердил пересчёт `rd_value` в v1. Метрики с `rd_*` являются offline-исследованием и не доказывают онлайн-качество. Этот сопоставимый прогон выполнен без всех `rd_*` и `reversal_rd_*`: event F1=0,2664 против 0,3030 с RD, Macro F1=0,4648 против 0,4848.
+Заказчик подтвердил пересчёт `rd_value` в v1. Метрики с `rd_*` являются offline-исследованием и не доказывают онлайн-качество. Для проверки используется отдельный сопоставимый прогон `python -m src.train_reversal --exclude-rd` без всех `rd_*` и `reversal_rd_*` признаков. Результат: `reports/reversal-no-rd.md`.
 
 ## 9. Ограничения и артефакты
 
@@ -77,3 +77,4 @@ LightGBM уступил periodic_10 на 0.3939 F1. Преимущество н�
 - Метки: `artifacts/labels/reversal_labels_1m.csv.gz`
 - Модель: `artifacts/reversal_lgbm_1m_no_rd.joblib`
 - Манифест: `manifests/reversal-model-no-rd-manifest.json`
+- Инференс: `src/infer_reversal.py` (`python -m src.infer_reversal`), обработка READY/WARMUP/STALE/INVALID/DUPLICATE через `WindowValidator`

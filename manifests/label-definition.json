@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-13T09:36:40.575827+00:00",
+  "generated_at_utc": "2026-12-18T19:43:37.347154+00:00",
   "timeframe": "1m",
   "classes": {
     "-1": "SELL_HOLD",
@@ -17,7 +17,8 @@
     "signal_barrier_used": false,
     "cross_day_stitching": false,
     "cross_gap_stitching": false,
-    "label_available_timestamp_formula": "timestamp + horizon_bars * 60000"
+    "label_available_timestamp_formula": "timestamp + (horizon_bars + 1) * bar_ms",
+    "label_available_timestamp_assumption": "Расчёт по номинальному закрытию подтверждающего бара (open_ts + bar_ms); фактическая задержка доставки API не гарантируется."
   },
   "stats": {
     "valid_labeled_rows": 8025783,
@@ -32,6 +33,6 @@
       "0": 71.17,
       "1": 14.11
     },
-    "output_artifact": "artifacts/labels/labels_1m.csv.gz"
+    "output_artifact": "artifacts/labels/labels_1m.parquet"
   }
 }
