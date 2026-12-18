@@ -79,34 +79,6 @@ def test_gap_invalidates_window_in_df():
     assert offline_df.iloc[70][FEATURE_NAMES].isna().all()
 
 
-def test_valid_duplicate_and_invalid_inference():
-    if SAMPLE_WINDOW.exists():
-        payload = _load_fixture(SAMPLE_WINDOW)
-    else:
-        df = _make_synthetic_df(64)
-        payload = {
-            "timeframe": "1m",
-            "lookbackSteps": 64,
-            "featureColumns": EXPECTED_COLUMNS,
-            "generatedAt": int(df["timestamp"].iloc[-1]) + 1000,
-            "items": [{
-                "symbol": "TEST",
-                "state": "READY",
-                "windowEndTimestamp": int(df["timestamp"].iloc[-1]),
-                "features": df[EXPECTED_COLUMNS].to_numpy(dtype=float).tolist(),
-            }],
-        }
-
-    val = WindowValidator()
-    res1 = run_inference(payload, val)
-    assert res1[0]["status"] == "OK"
-    assert res1[0]["direction_state"] in (-1, 0, 1)
-
-    res2 = run_inference(payload, val)
-    assert res2[0]["status"] == "DUPLICATE"
-    assert res2[0]["signal"] is None
-
-
 @pytest.mark.parametrize(
     ("filename", "expected_status", "expected_reason"),
     [
@@ -138,15 +110,27 @@ def test_rejected_windows(filename, expected_status, expected_reason):
     ]
 
 
-def test_window_at_staleness_limit():
+def test_stale_fixture_with_15_minute_limit():
     payload = _load_fixture(FIXTURES_DIR / "stale_window_1m.json")
     end_ts = payload["items"][0]["windowEndTimestamp"]
-    assert payload["generatedAt"] - end_ts == 120_001
-    payload["generatedAt"] = end_ts + 120_000
+    assert payload["generatedAt"] - end_ts == 1_200_000
 
-    result, = run_inference(payload, WindowValidator())
+    [result] = run_inference(payload, WindowValidator(max_staleness_ms=900_000))
 
-    assert result["status"] == "OK"
+    assert result["status"] == "STALE"
+    assert result["signal"] is None
+
+
+@pytest.mark.parametrize(("offset_ms", "expected_status"), [(0, "OK"), (1, "STALE")])
+def test_window_at_staleness_limit(offset_ms, expected_status):
+    payload = _load_fixture(SAMPLE_WINDOW)
+    validator = WindowValidator()
+    end_ts = payload["items"][0]["windowEndTimestamp"]
+    payload["generatedAt"] = end_ts + validator.max_staleness_ms + offset_ms
+
+    [result] = run_inference(payload, validator)
+
+    assert result["status"] == expected_status
 
 
 def test_infer_cli():
@@ -174,3 +158,31 @@ def test_infer_cli():
 
     service = DirectionInferenceService(model_path=PROJECT_ROOT / MODEL_PATH)
     assert results == run_inference(payload, WindowValidator(), service)
+
+
+def test_valid_duplicate_and_invalid_inference():
+    if SAMPLE_WINDOW.exists():
+        payload = _load_fixture(SAMPLE_WINDOW)
+    else:
+        df = _make_synthetic_df(64)
+        payload = {
+            "timeframe": "1m",
+            "lookbackSteps": 64,
+            "featureColumns": EXPECTED_COLUMNS,
+            "generatedAt": int(df["timestamp"].iloc[-1]) + 1000,
+            "items": [{
+                "symbol": "TEST",
+                "state": "READY",
+                "windowEndTimestamp": int(df["timestamp"].iloc[-1]),
+                "features": df[EXPECTED_COLUMNS].to_numpy(dtype=float).tolist(),
+            }],
+        }
+
+    val = WindowValidator()
+    res1 = run_inference(payload, val)
+    assert res1[0]["status"] == "OK"
+    assert res1[0]["direction_state"] in (-1, 0, 1)
+
+    res2 = run_inference(payload, val)
+    assert res2[0]["status"] == "DUPLICATE"
+    assert res2[0]["signal"] is None
