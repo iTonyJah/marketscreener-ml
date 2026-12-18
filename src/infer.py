@@ -1,4 +1,6 @@
+import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Optional
 import joblib
@@ -130,9 +132,28 @@ def run_inference(
     return outputs
 
 
+def main(argv: Optional[list] = None) -> int:
+    parser = argparse.ArgumentParser(description="Пакетный инференс direction-state 1m по JSON-файлу")
+    parser.add_argument("--input", type=Path, default=Path("fixtures/sample_window_1m.json"),
+                        help="входной JSON-конверт")
+    parser.add_argument("--output", type=Path, default=None,
+                        help="файл для результата; без него результат выводится в консоль")
+    args = parser.parse_args(argv)
+
+    if not args.input.exists():
+        print(f"Входной файл {args.input} не найден")
+        return 1
+
+    data = json.loads(args.input.read_text(encoding="utf-8"))
+    result_json = json.dumps(run_inference(data, WindowValidator()), indent=2, ensure_ascii=False)
+    if args.output is None:
+        print(result_json)
+    else:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(result_json, encoding="utf-8")
+        print(f"Результат сохранен в {args.output}")
+    return 0
+
+
 if __name__ == "__main__":
-    sample_path = Path("fixtures/sample_window_1m.json")
-    if sample_path.exists():
-        data = json.loads(sample_path.read_text(encoding="utf-8"))
-        val = WindowValidator()
-        print(json.dumps(run_inference(data, val), indent=2, ensure_ascii=False))
+    sys.exit(main())
