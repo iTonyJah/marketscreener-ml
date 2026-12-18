@@ -1,10 +1,12 @@
-# Дашборд для защиты проекта: данные, валидация, метрики, демо на тестовых днях и контракт инференса.
+# Дашборд для защиты проекта: данные, валидация, метрики 1m, порог уверенности, демо на тестовых днях,
+# контракт инференса, проверка rd_value, старшие таймфреймы и определение разворота.
 #
 # Запуск из корня репозитория:
 #   streamlit run app/dashboard.py
 #
-# Разделы 1-3 и 5 работают только на файлах из Git (manifests/, fixtures/).
-# Раздел 4 требует демо-набор demo/predictions_test.csv.gz (см. src/demo/export_demo.py).
+# Все разделы работают на файлах из Git (manifests/, reports/, fixtures/, demo/).
+# Демо и кривая порога требуют демо-набор demo/predictions_test.csv.gz (см. src/demo/export_demo.py).
+# Модели из artifacts/ нужны только для прогнозов в контракте; без них сервис работает в режиме заглушки.
 
 import json
 import sys
@@ -484,12 +486,436 @@ def page_contract() -> None:
     st.caption("Тот же ответ дает HTTP API: POST /predict (uvicorn src.service.app:app).")
 
 
+# ---------------------------------------------------------------- Порог уверенности
+
+TF_ORDER = ["1m", "5m", "15m", "1h", "4h", "1D"]
+
+
+@st.cache_data
+def threshold_curve(thresholds: tuple) -> pd.DataFrame:
+    # Кривая по всему демо-набору: как Macro F1 и доля переключений зависят от порога
+    df = load_demo().sort_values(["date", "symbol", "timestamp"])
+    probs = df[["p_sell", "p_neutral", "p_buy"]].to_numpy()
+    dates, syms = df["date"].to_numpy(), df["symbol"].to_numpy()
+    rows = []
+    for thr in thresholds:
+        pred = apply_threshold(probs, thr)
+        rows.append({
+            "threshold": thr,
+            "macro_f1": f1_score(df["target"], pred, labels=[-1, 0, 1], average="macro", zero_division=0),
+            "switch_rate": compute_state_dynamics(pred, dates, syms)["switch_rate"],
+            "directional_pct": float(np.mean(pred != 0) * 100),
+        })
+    return pd.DataFrame(rows)
+
+
+def page_threshold() -> None:
+    st.header("Порог уверенности")
+    st.markdown(
+        "Без порога модель часто дает направленный сигнал там, где по разметке NEUTRAL. "
+        "Фильтр каузальный: если прогноз SELL или BUY и его вероятность ниже порога, сервис возвращает NEUTRAL. "
+        "Фильтр использует только текущий прогноз, поэтому будущие бары не нужны."
+    )
+    tuning = load_json("manifests/multi-timeframe-tuning.json")
+    st.markdown(f"Схема выбора: `{tuning['selection']}`. Порог сервиса: `{service_threshold()}`.")
+
+    rows = []
+    for tf in TF_ORDER:
+        if tf not in tuning["timeframes"]:
+            continue
+        t = tuning["timeframes"][tf]
+        sel, test = t["selected"], t["test"]
+        for name, key in (("без порога", "best_raw"), (f"порог {sel['val_best_threshold']}", "best_filtered")):
+            m = test[key]
+            rows.append({
+                "Таймфрейм": tf, "Конфиг": sel["config"], "Вариант": name, "Macro F1": m["macro_f1"],
+                "F1 SELL": m["per_class_f1"]["-1"], "F1 NEUTRAL": m["per_class_f1"]["0"],
+                "F1 BUY": m["per_class_f1"]["1"],
+                "Доля направленных, %": round(100 - m["predicted_distribution_pct"]["0"], 2),
+                "Доля переключений": m["dynamics"]["switch_rate"],
+                "Ср. длительность, баров": m["dynamics"]["avg_state_duration_bars"],
+            })
+    table = pd.DataFrame(rows)
+
+    st.subheader("Test: без порога и с порогом, выбранным на val")
+    fig = go.Figure()
+    is_thr = table["Вариант"].str.startswith("порог")
+    for with_thr, color, name in ((False, "#9c9c9c", "без порога"), (True, "#00b894", "с порогом")):
+        part = table[is_thr == with_thr]
+        fig.add_bar(
+            x=part["Таймфрейм"], y=part["Macro F1"], marker_color=color, name=name,
+            text=[f"{v:.3f}" for v in part["Macro F1"]], textposition="outside",
+            customdata=part["Вариант"], hovertemplate="%{x}, %{customdata}: %{y:.4f}<extra></extra>",
+        )
+    fig.update_layout(barmode="group", bargap=0.3)
+    fig.update_yaxes(range=[0, 0.65], title="Macro F1")
+    st.plotly_chart(style(fig, 320), width="stretch")
+    st.dataframe(table, hide_index=True, width="stretch")
+    st.caption(
+        "Порог поднимает Macro F1 за счет класса NEUTRAL: F1 SELL и BUY почти не меняются. "
+        "Все эти модели используют признаки rd_value, поэтому абсолютные значения завышены."
+    )
+
+    st.subheader("Зависимость от порога на демо-наборе 1m")
+    if not DEMO_PATH.exists():
+        st.info("Для кривой нужен демо-набор demo/predictions_test.csv.gz (см. раздел \"Демо\").")
+        return
+    curve = threshold_curve(tuple(np.round(np.arange(0.34, 0.81, 0.01), 2)))
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_trace(go.Scatter(
+        x=curve["threshold"], y=curve["macro_f1"], name="Macro F1", line=dict(color="#00b894", width=2),
+        hovertemplate="порог %{x}: Macro F1 %{y:.4f}<extra></extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=curve["threshold"], y=curve["switch_rate"], name="Доля переключений",
+        line=dict(color="#f47230", width=2), hovertemplate="порог %{x}: %{y:.1%}<extra></extra>",
+    ), secondary_y=True)
+    fig.add_vline(x=service_threshold(), line=dict(color="#333333", width=1, dash="dash"),
+                  annotation_text=f"сервис: {service_threshold()}")
+    fig.update_yaxes(title="Macro F1", secondary_y=False)
+    fig.update_yaxes(title="Доля переключений", tickformat=".0%", secondary_y=True, showgrid=False)
+    fig.update_xaxes(title="Порог уверенности")
+    fig.update_layout(hovermode="x", legend=dict(orientation="h", y=-0.2))
+    st.plotly_chart(style(fig, 360), width="stretch")
+    st.caption(
+        "Демо-набор - это часть test (10 инструментов). Порог выбран на val, "
+        "поэтому кривая на test служит только иллюстрацией, а не способом выбора порога."
+    )
+
+
+# ---------------------------------------------------------------- Проверка rd_value
+
+def page_rd_check() -> None:
+    st.header("Проверка rd_value на утечку будущего")
+    check = load_json("manifests/rd-value-check.json")
+    imp = load_json("manifests/improved-1m.json")
+    st.markdown(
+        f"Скрипт `src/data/check_rd_value.py` считает корреляцию Спирмена между изменением `rd_value` "
+        f"на минуте t и доходностью следующих минут. Даты: `{check['dates']}` (test не используется), "
+        f"{check['minute_rows']:,} минутных строк.".replace(",", " ")
+    )
+
+    st.subheader("Корреляция по позиции минуты внутри бара 5m")
+    corr = check["corr_drd_future_return_by_position_in_5m_bar"]
+    positions = sorted(corr, key=int)
+    lags = list(corr[positions[0]])
+    z = np.array([[corr[p][lag] for lag in lags] for p in positions])
+    # Корреляция бывает разного знака, поэтому шкала расходящаяся с нулем в центре
+    lim = float(np.abs(z).max())
+    fig = go.Figure(go.Heatmap(
+        z=z, x=lags, y=[f"минута {p}" for p in positions], zmin=-lim, zmax=lim,
+        colorscale=[[0, CLASS_COLORS[-1]], [0.5, "#f7f7f7"], [1, CLASS_COLORS[1]]],
+        text=[[f"{v:+.3f}" for v in row] for row in z], texttemplate="%{text}",
+        hovertemplate="%{y}, доходность %{x}: %{z:+.4f}<extra></extra>", colorbar=dict(title="rho"),
+    ))
+    fig.update_yaxes(autorange="reversed")
+    fig.update_xaxes(title="доходность минуты")
+    st.plotly_chart(style(fig, 300), width="stretch")
+    st.markdown(
+        "Связь есть только у первой минуты бара 5m и только до конца этого бара (t+1 .. t+4). "
+        "Каузальный индикатор так себя не ведет: он не знает, где закончится бар. "
+        "Похоже, что `rd_value` в первой минуте бара уже учитывает цены всего бара."
+    )
+
+    bar = check["corr_drd_at_bar_start"]
+    st.dataframe(pd.DataFrame([
+        {"Бар": k, "Строк": v["rows"], "Корреляция с текущим баром": v["corr_same_bar"],
+         "Корреляция со следующим баром": v["corr_next_bar"]}
+        for k, v in bar.items()
+    ]), hide_index=True, width="stretch")
+    st.caption("Изменение rd_value в начале бара связано с доходностью этого же бара, но почти не связано со следующим.")
+
+    st.subheader("Модели 1m с rd_value и без него")
+    tm = imp["test_metrics"]
+    fs = imp["feature_sets"]
+    rows = []
+    for key, name in (("full", "full (с rd_value)"), ("safe", "safe (без rd_value)")):
+        m = tm[key]
+        rows.append({
+            "Модель": name, "Признаков": len(fs[key]), "Macro F1": m["macro_f1"],
+            "F1 SELL": m["per_class_f1"]["-1"], "F1 NEUTRAL": m["per_class_f1"]["0"],
+            "F1 BUY": m["per_class_f1"]["1"], "Точность направления": m["direction_accuracy"],
+            "Доля переключений": m["dynamics"]["switch_rate"],
+        })
+    left, right = st.columns([1, 2])
+    with left:
+        fig = go.Figure(go.Bar(
+            x=[r["Модель"] for r in rows], y=[r["Macro F1"] for r in rows],
+            marker_color=["#9c9c9c", "#00b894"], text=[f"{r['Macro F1']:.4f}" for r in rows],
+            textposition="outside", hovertemplate="%{x}: %{y:.4f}<extra></extra>",
+        ))
+        fig.update_yaxes(range=[0, 0.7], title="Macro F1 на test")
+        st.plotly_chart(style(fig, 320), width="stretch")
+    with right:
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        st.markdown(
+            f"- С `rd_value` точность направления равна {tm['full']['direction_accuracy']:.0%}. "
+            f"Для минутного рынка это нереально высокое значение.\n"
+            f"- Без `rd_value` точность направления падает до {tm['safe']['direction_accuracy']:.0%}, "
+            f"а Macro F1 - до {tm['safe']['macro_f1']:.4f}. Эту оценку мы считаем честной.\n"
+            f"- Заказчик подтвердил, что `rd_value` в датасете v1 пересчитан. "
+            f"Поэтому онлайн-качество моделей с `rd_value` по этим данным оценить нельзя."
+        )
+    st.caption(f"Подбор: {imp['selection']}. Подробно: reports/improved-1m.md.")
+
+
+# ---------------------------------------------------------------- Старшие таймфреймы
+
+def page_multi_tf() -> None:
+    st.header("Старшие таймфреймы (бонусная Часть 2)")
+    mt = load_json("manifests/multi-timeframe.json")
+    st.markdown(
+        "Модуль `src/data/resample.py` собирает бары 5m, 15m, 1h, 4h и 1D из минутных свечей. "
+        "Бар создается только из полного набора минут: интервал с разрывом отбрасывается. "
+        f"Разметка та же, что для 1m (горизонт {mt['label_parameters']['horizon_bars']} баров), "
+        f"сплит по датам: train `{mt['split']['train_dates']}`, test `{mt['split']['test_dates']}`."
+    )
+
+    tfs = mt["timeframes"]
+    rows = []
+    for tf in TF_ORDER:
+        if tf not in tfs:
+            continue
+        t = tfs[tf]
+        trained = t["status"] == "trained"
+        rows.append({
+            "Таймфрейм": tf, "Статус": "обучена" if trained else "мало данных",
+            "Надежная оценка": ("да" if t.get("reliable") else "нет") if trained else "-",
+            "Полных баров, %": t["complete_share_pct"], "Размеченных строк": t["labeled_rows"],
+            "Test строк": t["split_sizes"]["test"],
+            "Macro F1 LightGBM": t["test_metrics"]["lightgbm"]["macro_f1"] if trained else None,
+            "Macro F1 Rule-based": t["test_metrics"]["rule_baseline"]["macro_f1"] if trained else None,
+            "Macro F1 Majority": t["test_metrics"]["majority_baseline"]["macro_f1"] if trained else None,
+        })
+    table = pd.DataFrame(rows)
+
+    trained = [r for r in rows if r["Статус"] == "обучена"]
+    fig = go.Figure()
+    for key, col in zip(MODEL_KEYS, ("Macro F1 Majority", "Macro F1 Rule-based", "Macro F1 LightGBM")):
+        fig.add_bar(
+            x=[r["Таймфрейм"] for r in trained], y=[r[col] for r in trained], name=MODEL_NAMES[key],
+            marker_color=MODEL_COLORS[key], text=[f"{r[col]:.3f}" for r in trained], textposition="outside",
+            hovertemplate=MODEL_NAMES[key] + " %{x}: %{y:.4f}<extra></extra>",
+        )
+    fig.update_layout(barmode="group", bargap=0.25, bargroupgap=0.05)
+    fig.update_yaxes(range=[0, 0.5], title="Macro F1 на test")
+    st.subheader("Macro F1 на test по таймфреймам (без порога)")
+    st.plotly_chart(style(fig, 340), width="stretch")
+    st.dataframe(table, hide_index=True, width="stretch")
+    st.markdown(
+        f"- Оценка считается надежной, если в test не меньше {mt['reliable_test_rows']:,} строк. "
+        f"Для 1h в test только {tfs['1h']['split_sizes']['test']:,} строк за один день, "
+        f"поэтому результат 1h ненадежен.\n".replace(",", " ")
+        + "- Для 4h и 1D после разметки не осталось строк: окно из 64 баров и горизонт 10 баров "
+        "не помещаются в 26 дней данных без разрывов.\n"
+        "- LightGBM лучше обоих бейзлайнов на 5m и 15m. Важные признаки включают `rd_value`, "
+        "поэтому эти метрики тоже завышены."
+    )
+
+    st.subheader("Подбор модели и порога для 5m и 15m")
+    tuning = load_json("manifests/multi-timeframe-tuning.json")
+    tf = st.radio("Таймфрейм", [k for k in ("5m", "15m") if k in tuning["timeframes"]], horizontal=True)
+    t = tuning["timeframes"][tf]
+    trials = pd.DataFrame(t["trials"]).rename(columns={
+        "config": "Конфиг", "best_iteration": "Деревьев", "val_macro_f1_raw": "Val Macro F1 без порога",
+        "val_best_threshold": "Лучший порог на val", "val_macro_f1_filtered": "Val Macro F1 с порогом",
+    })
+    st.dataframe(trials, hide_index=True, width="stretch")
+    test = t["test"]
+    cols = st.columns(3)
+    cols[0].metric("Test: исходная модель", f"{test['base_raw']['macro_f1']:.4f}")
+    cols[1].metric(f"Test: {t['selected']['config']}", f"{test['best_raw']['macro_f1']:.4f}",
+                   delta=f"{test['best_raw']['macro_f1'] - test['base_raw']['macro_f1']:+.4f}")
+    cols[2].metric(f"Test: {t['selected']['config']}, порог {t['selected']['val_best_threshold']}",
+                   f"{test['best_filtered']['macro_f1']:.4f}",
+                   delta=f"{test['best_filtered']['macro_f1'] - test['base_raw']['macro_f1']:+.4f}")
+    st.caption(
+        "Конфиг и порог выбраны по val, test оценивается один раз. "
+        "Для онлайн-режима OnlineAggregator из src/data/resample.py копит закрытые минуты и отдает окно из 64 баров."
+    )
+
+
+# ---------------------------------------------------------------- Развороты
+
+REVERSAL_EXPERIMENTS = [
+    # (файл с результатами, основной вариант из сводного отчета)
+    ("baseline", "hammer"),
+    ("structure", "donchian_10"),
+    ("divergence", "rd_divergence"),
+    ("exhaustion", "range_2_volume_close"),
+    ("mean_reversion", "vwap_z_2_rsi"),
+    ("cusum", "cusum_4"),
+    ("candlesticks", "engulfing"),
+]
+REVERSAL_MODEL_NAMES = {
+    "lightgbm": "LightGBM", "catboost": "CatBoost", "xgboost": "XGBoost", "extra_trees": "Extra Trees",
+    "sgd_logistic": "SGD Logistic", "candidate_catboost": "CatBoost (кандидаты)",
+    "periodic_10": "periodic_10 (бейзлайн)", "rd_divergence": "rd_divergence (правило)",
+}
+
+
+@st.cache_data
+def load_reversal_experiments() -> pd.DataFrame:
+    rows = []
+    for name, main_variant in REVERSAL_EXPERIMENTS:
+        path = ROOT / "reports" / "reversal-experiments" / "results" / f"{name}.json"
+        if not path.exists():
+            continue
+        res = json.loads(path.read_text(encoding="utf-8"))
+        for variant, data in res["variants"].items():
+            row = {"Эксперимент": res["experiment"]["title"], "Вариант": variant,
+                   "Основной": "да" if variant == main_variant else "нет"}
+            for direction, label in (("bullish", "бычий"), ("bearish", "медвежий")):
+                # h2 - два бара 5m, то есть основной горизонт 10 минут
+                # У правил без событий на test метрик нет, их оставляем пустыми
+                h = data[direction]["splits"]["test"].get("h2") or {}
+                row[f"N {label}"] = h.get("n", 0)
+                row[f"Test дельта {label}, п.п."] = h.get("delta_pp")
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def page_reversal() -> None:
+    st.header("Определение разворота на 1m (бонусная Часть 3)")
+    lbl = load_json("manifests/reversal-label-definition.json")
+    stats = lbl["stats"]
+    st.markdown(
+        "Разворот - смена устойчивого состояния SELL_HOLD на BUY_HOLD (бычий) или обратно (медвежий). "
+        "Событие ставится на экстремальную цену закрытия, с которой начинается новое состояние. "
+        f"Метод: `{lbl['method']}`. Прогноз считается верным, если он приходит не позже чем через "
+        f"{lbl['evaluation']['max_detection_lag_bars']} баров после события."
+    )
+    cols = st.columns(4)
+    cols[0].metric("Событий", f"{stats['events']:,}".replace(",", " "))
+    cols[1].metric("На 1000 строк", f"{stats['events_per_1000_valid_rows']:.1f}")
+    cols[2].metric("Бычьих / медвежьих", f"{stats['bullish_events']:,} / {stats['bearish_events']:,}".replace(",", " "))
+    cols[3].metric("Медиана подтверждения, баров", f"{stats['confirmation_lag_median_bars']:.0f}")
+
+    st.subheader("Сравнение моделей на test (event F1)")
+    cmp = load_json("manifests/reversal-model-comparison.json")
+    rows = []
+    for group in ("models", "baselines"):
+        for key, val in cmp[group].items():
+            t = val["test"]
+            rows.append({
+                "Модель": REVERSAL_MODEL_NAMES.get(key, key), "Тип": "модель" if group == "models" else "бейзлайн",
+                "Precision": t["precision"], "Recall": t["recall"], "Event F1": t["f1"],
+                "Медиана задержки, баров": t["lag_median_bars"], "Прогнозов": t["predictions"],
+            })
+    table = pd.DataFrame(rows).sort_values("Event F1", ascending=True)
+    fig = go.Figure(go.Bar(
+        x=table["Event F1"], y=table["Модель"], orientation="h",
+        marker_color=np.where(table["Тип"] == "бейзлайн", "#f47230", "#257de0"),
+        text=[f"{v:.3f}" for v in table["Event F1"]], textposition="outside",
+        hovertemplate="%{y}: %{x:.4f}<extra></extra>",
+    ))
+    fig.update_xaxes(range=[0, 0.8], title="Event F1 на test")
+    st.plotly_chart(style(fig, 360), width="stretch")
+    st.dataframe(table.sort_values("Event F1", ascending=False), hide_index=True, width="stretch")
+    st.warning(
+        f"{cmp['comparison']['conclusion']} Бейзлайн periodic_10 ставит сигнал каждые 10 баров. "
+        "Он выигрывает за счет recall, потому что окно засчитывания 10 баров."
+    )
+    st.caption(
+        f"Протокол: порог каждой модели выбран по event F1 на val, cooldown "
+        f"{cmp['protocol']['prediction_cooldown_bars']} баров, допустимая задержка "
+        f"{cmp['protocol']['max_detection_lag_bars']} баров. Направление разворота здесь не проверяется: "
+        "сигнал засчитывается при любом событии в окне."
+    )
+
+    st.subheader("Влияние rd_value на модель разворотов")
+    rows = []
+    for name, path in (("LightGBM с rd_value", "reversal-model-manifest"),
+                       ("LightGBM без rd_value", "reversal-model-no-rd-manifest")):
+        m = load_json(f"manifests/{path}.json")
+        t = m["event_metrics"]["test_lightgbm"]
+        rows.append({
+            "Модель": name, "Признаков": m["num_features"], "Порог": m["selection"]["threshold"],
+            "Event precision": t["precision"], "Event recall": t["recall"], "Event F1": t["f1"],
+            "Macro F1 по барам": m["per_bar_metrics"]["test_lightgbm"]["macro_f1"],
+            "Разница с periodic_10": m["comparison_with_periodic"]["test_f1_gain"],
+        })
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.caption(
+        "Здесь сигнал засчитывается, только если направление разворота совпало с событием. "
+        "Поэтому event F1 ниже, чем в сравнении моделей выше. rd_value пересчитан в датасете v1, "
+        "поэтому offline-метрики с rd_value не доказывают онлайн-качество."
+    )
+
+    st.subheader("Простые правила разворота на 5m")
+    exp = load_reversal_experiments()
+    if exp.empty:
+        st.info("Нет файлов reports/reversal-experiments/results/*.json")
+    else:
+        main_rows = exp[exp["Основной"] == "да"].drop(columns="Основной")
+        fig = go.Figure()
+        for direction, color in (("бычий", CLASS_COLORS[1]), ("медвежий", CLASS_COLORS[-1])):
+            fig.add_bar(
+                y=main_rows["Эксперимент"], x=main_rows[f"Test дельта {direction}, п.п."], orientation="h",
+                name=direction, marker_color=color, customdata=main_rows["Вариант"],
+                hovertemplate="%{y} (%{customdata}), " + direction + ": %{x:+.2f} п.п.<extra></extra>",
+            )
+        fig.add_vline(x=0, line=dict(color="#333333", width=1))
+        fig.update_layout(barmode="group", bargap=0.25)
+        fig.update_xaxes(title="Изменение вероятности разворота на test, п.п.")
+        fig.update_yaxes(autorange="reversed")
+        st.plotly_chart(style(fig, 380), width="stretch")
+        st.caption(
+            "Дельта - изменение вероятности разворота через 10 минут относительно свечей того же инструмента, "
+            "дня и трендового контекста. Положительное значение - правило лучше случайного выбора."
+        )
+        with st.expander("Все варианты правил"):
+            st.dataframe(exp, hide_index=True, width="stretch")
+        st.markdown(
+            "- Лучшее простое правило - дивергенция цены и `rd_value`: дельта положительна в обоих направлениях.\n"
+            "- Слом структуры, истощение и CUSUM чаще соответствуют продолжению движения, а не развороту.\n"
+            "- Отрицательные результаты сохранены в `reports/reversal-experiments/`."
+        )
+
+    st.subheader("Контракт reversal-инференса")
+    reversal_contract()
+
+
+def reversal_contract() -> None:
+    model_path = ROOT / "artifacts" / "reversal_lgbm_1m.joblib"
+    if not model_path.exists() or not FIXTURE_PATH.exists():
+        st.info(
+            "Модель artifacts/reversal_lgbm_1m.joblib не найдена (она не хранится в Git). "
+            "Сервис src/infer_reversal.py использует тот же вход [64][6] и тот же валидатор. "
+            "Статусы WARMUP, STALE, INVALID и DUPLICATE возвращаются без вызова модели."
+        )
+        return
+    from src.infer_reversal import ReversalInferenceService, run_reversal_inference
+
+    service = ReversalInferenceService(model_path)
+    base = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    rows = []
+    for key, sc in SCENARIOS.items():
+        validator = WindowValidator()
+        payload = build_payload(base, key)
+        res = run_reversal_inference(payload, validator, service)
+        if sc.send_twice:
+            res = run_reversal_inference(payload, validator, service)
+        r = res[0]
+        rows.append({
+            "Сценарий": sc.title, "Ожидаемый статус": sc.expected_status, "Полученный статус": r["status"],
+            "Совпадает": "да" if r["status"] == sc.expected_status else "нет",
+            "Событие": r.get("event_label") or "нет", "Оценка": r.get("event_score"),
+        })
+    st.markdown(f"Модель: `{service.model_version}`, порог события: `{service.threshold}`.")
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+
+
 PAGES = {
     "1. Задача и данные": page_data,
     "2. Пайплайн и валидация": page_pipeline,
-    "3. Результаты": page_results,
-    "4. Демо на тестовых днях": page_demo,
-    "5. Контракт инференса": page_contract,
+    "3. Результаты 1m": page_results,
+    "4. Порог уверенности": page_threshold,
+    "5. Демо на тестовых днях": page_demo,
+    "6. Контракт инференса": page_contract,
+    "7. Проверка rd_value": page_rd_check,
+    "8. Старшие таймфреймы": page_multi_tf,
+    "9. Развороты": page_reversal,
 }
 
 
