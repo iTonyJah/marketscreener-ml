@@ -1,0 +1,765 @@
+{
+  "generated_at_utc": "2026-12-17T15:02:16.372177+00:00",
+  "model_version": "0.2.0-reversal-lgbm-1m-3class",
+  "algorithm": "LightGBM multiclass direction-aware reversal detector",
+  "timeframe": "1m",
+  "classes": {
+    "-1": "TURN_DOWN",
+    "0": "NO_TURN",
+    "1": "TURN_UP"
+  },
+  "probability_order": [
+    "TURN_DOWN",
+    "NO_TURN",
+    "TURN_UP"
+  ],
+  "exclude_rd": false,
+  "feature_names": [
+    "rd_last",
+    "rd_diff_1",
+    "rd_diff_3",
+    "rd_diff_5",
+    "rd_diff_10",
+    "rd_mean_5",
+    "rd_mean_15",
+    "rd_mean_30",
+    "rd_std_15",
+    "rd_std_30",
+    "rd_zscore_30",
+    "rd_zscore_64",
+    "rd_min_max_pos_30",
+    "ret_1",
+    "ret_3",
+    "ret_5",
+    "ret_10",
+    "ret_15",
+    "ret_30",
+    "ret_63",
+    "vol_std_10",
+    "vol_std_30",
+    "vol_ratio_10_30",
+    "close_pos_in_range_15",
+    "close_pos_in_range_64",
+    "bar_body_pct",
+    "bar_range_pct",
+    "vol_log_last",
+    "vol_ratio_15",
+    "reversal_body_pct",
+    "reversal_upper_pct",
+    "reversal_lower_pct",
+    "reversal_close_pos",
+    "reversal_range_atr",
+    "reversal_volume_ratio20",
+    "reversal_rsi14",
+    "reversal_vwap_z20",
+    "reversal_ret20",
+    "reversal_sma20_slope5",
+    "reversal_rd_divergence_bull",
+    "reversal_rd_divergence_bear",
+    "reversal_new_high20",
+    "reversal_new_low20",
+    "reversal_price_pos20"
+  ],
+  "num_features": 44,
+  "split": {
+    "train": {
+      "rows": 1483579,
+      "events": 112316
+    },
+    "validation": {
+      "rows": 738113,
+      "events": 55231
+    },
+    "test": {
+      "rows": 992708,
+      "events": 76275
+    }
+  },
+  "selection": {
+    "threshold": 0.9,
+    "criterion": "maximum direction-aware event F1 on validation",
+    "max_detection_lag_bars": 10,
+    "prediction_cooldown_bars": 10,
+    "validation_thresholds": {
+      "0.01": {
+        "events": 55231,
+        "predictions": 39075,
+        "tp": 8843,
+        "fp": 30232,
+        "fn": 46388,
+        "precision": 0.226308,
+        "recall": 0.160109,
+        "f1": 0.187538,
+        "direction_aware": true,
+        "lag_mean_bars": 4.2636,
+        "lag_median_bars": 4.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 4462,
+            "fn": 23274,
+            "recall": 0.160874,
+            "lag_median_bars": 4.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 4381,
+            "fn": 23114,
+            "recall": 0.159338,
+            "lag_median_bars": 4.0
+          }
+        }
+      },
+      "0.025": {
+        "events": 55231,
+        "predictions": 57667,
+        "tp": 14270,
+        "fp": 43397,
+        "fn": 40961,
+        "precision": 0.247455,
+        "recall": 0.258369,
+        "f1": 0.252795,
+        "direction_aware": true,
+        "lag_mean_bars": 4.2654,
+        "lag_median_bars": 4.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 7327,
+            "fn": 20409,
+            "recall": 0.264169,
+            "lag_median_bars": 4.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 6943,
+            "fn": 20552,
+            "recall": 0.252519,
+            "lag_median_bars": 4.0
+          }
+        }
+      },
+      "0.05": {
+        "events": 55231,
+        "predictions": 63322,
+        "tp": 15857,
+        "fp": 47465,
+        "fn": 39374,
+        "precision": 0.250418,
+        "recall": 0.287103,
+        "f1": 0.267509,
+        "direction_aware": true,
+        "lag_mean_bars": 3.9945,
+        "lag_median_bars": 3.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 8195,
+            "fn": 19541,
+            "recall": 0.295464,
+            "lag_median_bars": 4.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7662,
+            "fn": 19833,
+            "recall": 0.278669,
+            "lag_median_bars": 3.0
+          }
+        }
+      },
+      "0.075": {
+        "events": 55231,
+        "predictions": 64571,
+        "tp": 16176,
+        "fp": 48395,
+        "fn": 39055,
+        "precision": 0.250515,
+        "recall": 0.292879,
+        "f1": 0.270046,
+        "direction_aware": true,
+        "lag_mean_bars": 3.8351,
+        "lag_median_bars": 3.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 8340,
+            "fn": 19396,
+            "recall": 0.300692,
+            "lag_median_bars": 3.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7836,
+            "fn": 19659,
+            "recall": 0.284997,
+            "lag_median_bars": 2.0
+          }
+        }
+      },
+      "0.1": {
+        "events": 55231,
+        "predictions": 64947,
+        "tp": 16319,
+        "fp": 48628,
+        "fn": 38912,
+        "precision": 0.251266,
+        "recall": 0.295468,
+        "f1": 0.27158,
+        "direction_aware": true,
+        "lag_mean_bars": 3.7179,
+        "lag_median_bars": 2.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 8345,
+            "fn": 19391,
+            "recall": 0.300873,
+            "lag_median_bars": 2.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7974,
+            "fn": 19521,
+            "recall": 0.290016,
+            "lag_median_bars": 2.0
+          }
+        }
+      },
+      "0.2": {
+        "events": 55231,
+        "predictions": 64963,
+        "tp": 16236,
+        "fp": 48727,
+        "fn": 38995,
+        "precision": 0.249927,
+        "recall": 0.293965,
+        "f1": 0.270163,
+        "direction_aware": true,
+        "lag_mean_bars": 3.3568,
+        "lag_median_bars": 2.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 8316,
+            "fn": 19420,
+            "recall": 0.299827,
+            "lag_median_bars": 2.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7920,
+            "fn": 19575,
+            "recall": 0.288052,
+            "lag_median_bars": 2.0
+          }
+        }
+      },
+      "0.3": {
+        "events": 55231,
+        "predictions": 64463,
+        "tp": 16114,
+        "fp": 48349,
+        "fn": 39117,
+        "precision": 0.249973,
+        "recall": 0.291756,
+        "f1": 0.269253,
+        "direction_aware": true,
+        "lag_mean_bars": 3.102,
+        "lag_median_bars": 0.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 8204,
+            "fn": 19532,
+            "recall": 0.295789,
+            "lag_median_bars": 0.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7910,
+            "fn": 19585,
+            "recall": 0.287689,
+            "lag_median_bars": 0.0
+          }
+        }
+      },
+      "0.4": {
+        "events": 55231,
+        "predictions": 63748,
+        "tp": 15893,
+        "fp": 47855,
+        "fn": 39338,
+        "precision": 0.24931,
+        "recall": 0.287755,
+        "f1": 0.267156,
+        "direction_aware": true,
+        "lag_mean_bars": 2.901,
+        "lag_median_bars": 0.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 8144,
+            "fn": 19592,
+            "recall": 0.293626,
+            "lag_median_bars": 0.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7749,
+            "fn": 19746,
+            "recall": 0.281833,
+            "lag_median_bars": 0.0
+          }
+        }
+      },
+      "0.5": {
+        "events": 55231,
+        "predictions": 62770,
+        "tp": 15772,
+        "fp": 46998,
+        "fn": 39459,
+        "precision": 0.251267,
+        "recall": 0.285564,
+        "f1": 0.26732,
+        "direction_aware": true,
+        "lag_mean_bars": 2.6449,
+        "lag_median_bars": 0.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 8018,
+            "fn": 19718,
+            "recall": 0.289083,
+            "lag_median_bars": 0.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7754,
+            "fn": 19741,
+            "recall": 0.282015,
+            "lag_median_bars": 0.0
+          }
+        }
+      },
+      "0.6": {
+        "events": 55231,
+        "predictions": 61376,
+        "tp": 15640,
+        "fp": 45736,
+        "fn": 39591,
+        "precision": 0.254823,
+        "recall": 0.283174,
+        "f1": 0.268251,
+        "direction_aware": true,
+        "lag_mean_bars": 2.3334,
+        "lag_median_bars": 0.0,
+        "lag_p90_bars": 9.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 7944,
+            "fn": 19792,
+            "recall": 0.286415,
+            "lag_median_bars": 0.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7696,
+            "fn": 19799,
+            "recall": 0.279905,
+            "lag_median_bars": 0.0
+          }
+        }
+      },
+      "0.7": {
+        "events": 55231,
+        "predictions": 58995,
+        "tp": 15600,
+        "fp": 43395,
+        "fn": 39631,
+        "precision": 0.264429,
+        "recall": 0.28245,
+        "f1": 0.273143,
+        "direction_aware": true,
+        "lag_mean_bars": 1.9094,
+        "lag_median_bars": 0.0,
+        "lag_p90_bars": 8.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 7988,
+            "fn": 19748,
+            "recall": 0.288001,
+            "lag_median_bars": 0.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7612,
+            "fn": 19883,
+            "recall": 0.27685,
+            "lag_median_bars": 0.0
+          }
+        }
+      },
+      "0.8": {
+        "events": 55231,
+        "predictions": 53884,
+        "tp": 15746,
+        "fp": 38138,
+        "fn": 39485,
+        "precision": 0.29222,
+        "recall": 0.285094,
+        "f1": 0.288613,
+        "direction_aware": true,
+        "lag_mean_bars": 1.332,
+        "lag_median_bars": 0.0,
+        "lag_p90_bars": 8.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 7902,
+            "fn": 19834,
+            "recall": 0.2849,
+            "lag_median_bars": 0.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 7844,
+            "fn": 19651,
+            "recall": 0.285288,
+            "lag_median_bars": 0.0
+          }
+        }
+      },
+      "0.9": {
+        "events": 55231,
+        "predictions": 30662,
+        "tp": 12747,
+        "fp": 17915,
+        "fn": 42484,
+        "precision": 0.415726,
+        "recall": 0.230794,
+        "f1": 0.296811,
+        "direction_aware": true,
+        "lag_mean_bars": 0.7023,
+        "lag_median_bars": 0.0,
+        "lag_p90_bars": 0.0,
+        "lag_max_bars": 10.0,
+        "by_direction": {
+          "bullish": {
+            "events": 27736,
+            "tp": 5856,
+            "fn": 21880,
+            "recall": 0.211134,
+            "lag_median_bars": 0.0
+          },
+          "bearish": {
+            "events": 27495,
+            "tp": 6891,
+            "fn": 20604,
+            "recall": 0.250627,
+            "lag_median_bars": 0.0
+          }
+        }
+      }
+    }
+  },
+  "event_metrics": {
+    "validation_lightgbm": {
+      "events": 55231,
+      "predictions": 30662,
+      "tp": 12747,
+      "fp": 17915,
+      "fn": 42484,
+      "precision": 0.415726,
+      "recall": 0.230794,
+      "f1": 0.296811,
+      "direction_aware": true,
+      "lag_mean_bars": 0.7023,
+      "lag_median_bars": 0.0,
+      "lag_p90_bars": 0.0,
+      "lag_max_bars": 10.0,
+      "by_direction": {
+        "bullish": {
+          "events": 27736,
+          "tp": 5856,
+          "fn": 21880,
+          "recall": 0.211134,
+          "lag_median_bars": 0.0
+        },
+        "bearish": {
+          "events": 27495,
+          "tp": 6891,
+          "fn": 20604,
+          "recall": 0.250627,
+          "lag_median_bars": 0.0
+        }
+      }
+    },
+    "test_lightgbm": {
+      "events": 76275,
+      "predictions": 40723,
+      "tp": 17723,
+      "fp": 23000,
+      "fn": 58552,
+      "precision": 0.435209,
+      "recall": 0.232357,
+      "f1": 0.302962,
+      "direction_aware": true,
+      "lag_mean_bars": 0.7307,
+      "lag_median_bars": 0.0,
+      "lag_p90_bars": 0.0,
+      "lag_max_bars": 10.0,
+      "by_direction": {
+        "bullish": {
+          "events": 38258,
+          "tp": 8238,
+          "fn": 30020,
+          "recall": 0.215328,
+          "lag_median_bars": 0.0
+        },
+        "bearish": {
+          "events": 38017,
+          "tp": 9485,
+          "fn": 28532,
+          "recall": 0.249494,
+          "lag_median_bars": 0.0
+        }
+      }
+    },
+    "validation_periodic": {
+      "events": 55231,
+      "predictions": 88321,
+      "tp": 46801,
+      "fp": 41520,
+      "fn": 8430,
+      "precision": 0.529897,
+      "recall": 0.847368,
+      "f1": 0.652042,
+      "direction_aware": false,
+      "lag_mean_bars": 5.1649,
+      "lag_median_bars": 5.0,
+      "lag_p90_bars": 9.0,
+      "lag_max_bars": 10.0,
+      "by_direction": {
+        "bullish": {
+          "events": 27736,
+          "tp": 23737,
+          "fn": 3999,
+          "recall": 0.855819,
+          "lag_median_bars": 5.0
+        },
+        "bearish": {
+          "events": 27495,
+          "tp": 23064,
+          "fn": 4431,
+          "recall": 0.838843,
+          "lag_median_bars": 6.0
+        }
+      }
+    },
+    "test_periodic": {
+      "events": 76275,
+      "predictions": 118876,
+      "tp": 64434,
+      "fp": 54442,
+      "fn": 11841,
+      "precision": 0.542027,
+      "recall": 0.844759,
+      "f1": 0.66035,
+      "direction_aware": false,
+      "lag_mean_bars": 5.2057,
+      "lag_median_bars": 5.0,
+      "lag_p90_bars": 9.0,
+      "lag_max_bars": 10.0,
+      "by_direction": {
+        "bullish": {
+          "events": 38258,
+          "tp": 32710,
+          "fn": 5548,
+          "recall": 0.854985,
+          "lag_median_bars": 5.0
+        },
+        "bearish": {
+          "events": 38017,
+          "tp": 31724,
+          "fn": 6293,
+          "recall": 0.834469,
+          "lag_median_bars": 6.0
+        }
+      }
+    },
+    "validation_rd_divergence": {
+      "events": 55231,
+      "predictions": 10993,
+      "tp": 5045,
+      "fp": 5948,
+      "fn": 50186,
+      "precision": 0.458928,
+      "recall": 0.091344,
+      "f1": 0.152362,
+      "direction_aware": true,
+      "lag_mean_bars": 1.9358,
+      "lag_median_bars": 1.0,
+      "lag_p90_bars": 7.0,
+      "lag_max_bars": 10.0,
+      "by_direction": {
+        "bullish": {
+          "events": 27736,
+          "tp": 2497,
+          "fn": 25239,
+          "recall": 0.090027,
+          "lag_median_bars": 1.0
+        },
+        "bearish": {
+          "events": 27495,
+          "tp": 2548,
+          "fn": 24947,
+          "recall": 0.092671,
+          "lag_median_bars": 1.0
+        }
+      }
+    },
+    "test_rd_divergence": {
+      "events": 76275,
+      "predictions": 14272,
+      "tp": 6775,
+      "fp": 7497,
+      "fn": 69500,
+      "precision": 0.474706,
+      "recall": 0.088823,
+      "f1": 0.149646,
+      "direction_aware": true,
+      "lag_mean_bars": 1.9402,
+      "lag_median_bars": 1.0,
+      "lag_p90_bars": 7.0,
+      "lag_max_bars": 10.0,
+      "by_direction": {
+        "bullish": {
+          "events": 38258,
+          "tp": 3516,
+          "fn": 34742,
+          "recall": 0.091902,
+          "lag_median_bars": 1.0
+        },
+        "bearish": {
+          "events": 38017,
+          "tp": 3259,
+          "fn": 34758,
+          "recall": 0.085725,
+          "lag_median_bars": 1.0
+        }
+      }
+    }
+  },
+  "per_bar_metrics": {
+    "validation_lightgbm": {
+      "macro_precision": 0.458313,
+      "macro_recall": 0.863235,
+      "macro_f1": 0.477787,
+      "per_class": {
+        "TURN_DOWN": {
+          "precision": 0.195164,
+          "recall": 0.960284,
+          "f1": 0.324399
+        },
+        "NO_TURN": {
+          "precision": 0.995291,
+          "recall": 0.667927,
+          "f1": 0.799392
+        },
+        "TURN_UP": {
+          "precision": 0.184485,
+          "recall": 0.961494,
+          "f1": 0.309571
+        }
+      }
+    },
+    "test_lightgbm": {
+      "macro_precision": 0.462758,
+      "macro_recall": 0.865604,
+      "macro_f1": 0.484771,
+      "per_class": {
+        "TURN_DOWN": {
+          "precision": 0.205009,
+          "recall": 0.962438,
+          "f1": 0.338017
+        },
+        "NO_TURN": {
+          "precision": 0.995402,
+          "recall": 0.671387,
+          "f1": 0.801901
+        },
+        "TURN_UP": {
+          "precision": 0.187864,
+          "recall": 0.962988,
+          "f1": 0.314394
+        }
+      }
+    }
+  },
+  "comparison_with_periodic": {
+    "test_f1_gain": -0.357388,
+    "conclusion": "LightGBM уступил periodic_10 на 0.3574 F1. Преимущество над тривиальным бейзлайном не подтверждено; отрицательный результат сохранён."
+  },
+  "test_natural_confirmation_lag": {
+    "mean_bars": 6.7426,
+    "median_bars": 5.0,
+    "p90_bars": 13.0
+  },
+  "rd_recalculation_risk": "rd_value is recalculated in dataset v1; RD-based offline metrics do not prove online quality",
+  "inference": {
+    "path": "src/infer_reversal.py",
+    "window_shape": [64, 6],
+    "statuses": ["OK", "WARMUP", "STALE", "INVALID", "DUPLICATE"],
+    "feature_parity_test": "tests/test_reversal_labels.py::test_reversal_online_offline_feature_parity",
+    "boundary_test": "tests/test_reversal_inference.py"
+  },
+  "artifact": {
+    "path": "artifacts/reversal_lgbm_1m.joblib",
+    "sha256": "c1a1e2927b200980a06c77a1385a062c031bdfd3ef59848d5c447d02ab48edd6"
+  },
+  "labels": {
+    "path": "artifacts/labels/reversal_labels_1m.csv.gz",
+    "sha256": "0280daa5a339cf9b4191452fbfed5c63982f494358eb7169ddf9a6d4a62296e3"
+  },
+  "top_15_features_by_split_importance": {
+    "ret_5": 2746,
+    "ret_10": 2173,
+    "rd_diff_10": 1691,
+    "ret_3": 1569,
+    "close_pos_in_range_15": 1369,
+    "vol_ratio_10_30": 1274,
+    "vol_std_30": 1248,
+    "reversal_price_pos20": 1248,
+    "rd_std_15": 1229,
+    "rd_diff_5": 1012,
+    "rd_diff_3": 949,
+    "ret_1": 927,
+    "rd_diff_1": 883,
+    "rd_zscore_30": 834,
+    "reversal_rsi14": 796
+  }
+}

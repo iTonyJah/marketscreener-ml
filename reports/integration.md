@@ -20,3 +20,15 @@
 ## 3. Проверка совместимости
 - Пример реального входного пакета сохранён в `fixtures/sample_window_1m.json`.
 - Автоматическая проверка контракта, идемпотентности, отсутствия утечки будущего и идентичности offline/online признаков выполняется командой `pytest` (`tests/test_contract.py`).
+
+## 4. Reversal-инференс (Бонусная Часть 3)
+
+Точка входа: `python -m src.infer_reversal` или `run_reversal_inference` в `src/infer_reversal.py`. Используется тот же вход `[64][6]` и `WindowValidator`. Статусы `WARMUP`, `STALE`, `INVALID` и `DUPLICATE` возвращаются без вызова модели и с `event_probabilities: null`.
+
+При `status=OK` возвращаются:
+- `event_class`: `-1 / 0 / 1`;
+- `event_label`: `TURN_DOWN / NO_TURN / TURN_UP`;
+- `event_probabilities`: три вероятности в том же порядке;
+- `event_detected`, `event_score`, `price`, `model_version`.
+
+Online/offline parity дополнительных reversal-признаков проверяется в `tests/test_reversal_labels.py`; граничные состояния инференса — в `tests/test_reversal_inference.py`.

@@ -1,0 +1,1703 @@
+{
+  "protocol": {
+    "timeframe": "5m",
+    "history_bars": 61,
+    "prior_trend_bars": 10,
+    "prior_trend_threshold_pct": 0.1,
+    "horizons_bars": [
+      1,
+      2,
+      3,
+      6
+    ],
+    "train": "<= 2026-10-20",
+    "validation": "> 2026-10-20 and <= 2026-10-23",
+    "test": "> 2026-10-23"
+  },
+  "variants": {
+    "rsi_divergence": {
+      "bullish": {
+        "splits": {
+          "train": {
+            "h1": {
+              "n": 23380,
+              "reversal_pct": 45.565,
+              "baseline_pct": 45.565,
+              "delta_pp": 0.0,
+              "gross_bp": -0.8201,
+              "baseline_bp": -0.9601,
+              "delta_bp": 0.14,
+              "gt5_pct": 39.021,
+              "baseline_gt5_pct": 38.746,
+              "gt10_pct": 31.373,
+              "baseline_gt10_pct": 30.822
+            },
+            "h2": {
+              "n": 23310,
+              "reversal_pct": 47.954,
+              "baseline_pct": 46.301,
+              "delta_pp": 1.652,
+              "gross_bp": -0.2571,
+              "baseline_bp": -2.0344,
+              "delta_bp": 1.7773,
+              "gt5_pct": 43.067,
+              "baseline_gt5_pct": 41.361,
+              "gt10_pct": 36.795,
+              "baseline_gt10_pct": 35.189
+            },
+            "h3": {
+              "n": 23267,
+              "reversal_pct": 48.382,
+              "baseline_pct": 45.992,
+              "delta_pp": 2.39,
+              "gross_bp": -0.3827,
+              "baseline_bp": -3.2053,
+              "delta_bp": 2.8226,
+              "gt5_pct": 44.337,
+              "baseline_gt5_pct": 41.953,
+              "gt10_pct": 39.317,
+              "baseline_gt10_pct": 36.842
+            },
+            "h6": {
+              "n": 22987,
+              "reversal_pct": 46.618,
+              "baseline_pct": 45.25,
+              "delta_pp": 1.367,
+              "gross_bp": -3.8209,
+              "baseline_bp": -5.7863,
+              "delta_bp": 1.9654,
+              "gt5_pct": 43.994,
+              "baseline_gt5_pct": 42.305,
+              "gt10_pct": 40.24,
+              "baseline_gt10_pct": 38.596
+            }
+          },
+          "validation": {
+            "h1": {
+              "n": 4400,
+              "reversal_pct": 47.818,
+              "baseline_pct": 46.661,
+              "delta_pp": 1.157,
+              "gross_bp": -0.7966,
+              "baseline_bp": -0.0796,
+              "delta_bp": -0.7169,
+              "gt5_pct": 42.25,
+              "baseline_gt5_pct": 40.214,
+              "gt10_pct": 34.932,
+              "baseline_gt10_pct": 32.149
+            },
+            "h2": {
+              "n": 4356,
+              "reversal_pct": 47.544,
+              "baseline_pct": 47.064,
+              "delta_pp": 0.48,
+              "gross_bp": -1.6737,
+              "baseline_bp": -0.6283,
+              "delta_bp": -1.0454,
+              "gt5_pct": 42.929,
+              "baseline_gt5_pct": 42.498,
+              "gt10_pct": 36.662,
+              "baseline_gt10_pct": 36.382
+            },
+            "h3": {
+              "n": 4336,
+              "reversal_pct": 47.717,
+              "baseline_pct": 47.115,
+              "delta_pp": 0.602,
+              "gross_bp": -2.8561,
+              "baseline_bp": -0.9761,
+              "delta_bp": -1.8801,
+              "gt5_pct": 43.519,
+              "baseline_gt5_pct": 43.335,
+              "gt10_pct": 38.768,
+              "baseline_gt10_pct": 38.293
+            },
+            "h6": {
+              "n": 4237,
+              "reversal_pct": 46.259,
+              "baseline_pct": 46.033,
+              "delta_pp": 0.226,
+              "gross_bp": -2.0716,
+              "baseline_bp": -3.4567,
+              "delta_bp": 1.3851,
+              "gt5_pct": 43.946,
+              "baseline_gt5_pct": 43.243,
+              "gt10_pct": 40.217,
+              "baseline_gt10_pct": 39.802
+            }
+          },
+          "test": {
+            "h1": {
+              "n": 4987,
+              "reversal_pct": 46.681,
+              "baseline_pct": 46.596,
+              "delta_pp": 0.085,
+              "gross_bp": -0.5131,
+              "baseline_bp": 0.1274,
+              "delta_bp": -0.6405,
+              "gt5_pct": 40.265,
+              "baseline_gt5_pct": 40.19,
+              "gt10_pct": 32.043,
+              "baseline_gt10_pct": 32.647
+            },
+            "h2": {
+              "n": 4968,
+              "reversal_pct": 50.242,
+              "baseline_pct": 46.566,
+              "delta_pp": 3.676,
+              "gross_bp": 1.0996,
+              "baseline_bp": -0.2525,
+              "delta_bp": 1.3521,
+              "gt5_pct": 45.189,
+              "baseline_gt5_pct": 42.199,
+              "gt10_pct": 38.607,
+              "baseline_gt10_pct": 36.643
+            },
+            "h3": {
+              "n": 4942,
+              "reversal_pct": 49.373,
+              "baseline_pct": 46.19,
+              "delta_pp": 3.183,
+              "gross_bp": 0.1604,
+              "baseline_bp": -0.6948,
+              "delta_bp": 0.8552,
+              "gt5_pct": 45.751,
+              "baseline_gt5_pct": 42.536,
+              "gt10_pct": 40.692,
+              "baseline_gt10_pct": 37.952
+            },
+            "h6": {
+              "n": 4755,
+              "reversal_pct": 50.389,
+              "baseline_pct": 46.555,
+              "delta_pp": 3.834,
+              "gross_bp": 4.0362,
+              "baseline_bp": -0.6662,
+              "delta_bp": 4.7024,
+              "gt5_pct": 47.718,
+              "baseline_gt5_pct": 44.063,
+              "gt10_pct": 44.29,
+              "baseline_gt10_pct": 40.713
+            }
+          },
+          "all": {
+            "h1": {
+              "n": 32767,
+              "reversal_pct": 46.037,
+              "baseline_pct": 45.869,
+              "delta_pp": 0.168,
+              "gross_bp": -0.7702,
+              "baseline_bp": -0.6764,
+              "delta_bp": -0.0938,
+              "gt5_pct": 39.644,
+              "baseline_gt5_pct": 39.163,
+              "gt10_pct": 31.953,
+              "baseline_gt10_pct": 31.278
+            },
+            "h2": {
+              "n": 32634,
+              "reversal_pct": 48.247,
+              "baseline_pct": 46.443,
+              "delta_pp": 1.804,
+              "gross_bp": -0.2397,
+              "baseline_bp": -1.5755,
+              "delta_bp": 1.3358,
+              "gt5_pct": 43.372,
+              "baseline_gt5_pct": 41.64,
+              "gt10_pct": 37.053,
+              "baseline_gt10_pct": 35.57
+            },
+            "h3": {
+              "n": 32545,
+              "reversal_pct": 48.444,
+              "baseline_pct": 46.172,
+              "delta_pp": 2.272,
+              "gross_bp": -0.6298,
+              "baseline_bp": -2.5271,
+              "delta_bp": 1.8973,
+              "gt5_pct": 44.443,
+              "baseline_gt5_pct": 42.226,
+              "gt10_pct": 39.453,
+              "baseline_gt10_pct": 37.204
+            },
+            "h6": {
+              "n": 31979,
+              "reversal_pct": 47.131,
+              "baseline_pct": 45.548,
+              "delta_pp": 1.583,
+              "gross_bp": -2.4208,
+              "baseline_bp": -4.7164,
+              "delta_bp": 2.2955,
+              "gt5_pct": 44.542,
+              "baseline_gt5_pct": 42.691,
+              "gt10_pct": 40.839,
+              "baseline_gt10_pct": 39.071
+            }
+          }
+        },
+        "confidence_intervals_all": {
+          "h1": {
+            "delta_pp": [
+              -0.8786,
+              1.1791
+            ],
+            "delta_bp": [
+              -0.9665,
+              0.7241
+            ]
+          },
+          "h2": {
+            "delta_pp": [
+              0.401,
+              3.1492
+            ],
+            "delta_bp": [
+              -0.1305,
+              3.0954
+            ]
+          },
+          "h3": {
+            "delta_pp": [
+              0.8814,
+              3.6091
+            ],
+            "delta_bp": [
+              -0.0376,
+              4.0706
+            ]
+          },
+          "h6": {
+            "delta_pp": [
+              0.3152,
+              2.7902
+            ],
+            "delta_bp": [
+              -0.4297,
+              4.9585
+            ]
+          }
+        },
+        "day_consistency": {
+          "test": {
+            "days": 4,
+            "positive_delta_pp_days": 4,
+            "positive_delta_bp_days": 3,
+            "median_delta_pp": 3.911,
+            "median_delta_bp": 1.7116
+          },
+          "all": {
+            "days": 26,
+            "positive_delta_pp_days": 18,
+            "positive_delta_bp_days": 15,
+            "median_delta_pp": 2.697,
+            "median_delta_bp": 1.5339
+          }
+        }
+      },
+      "bearish": {
+        "splits": {
+          "train": {
+            "h1": {
+              "n": 20317,
+              "reversal_pct": 46.852,
+              "baseline_pct": 47.298,
+              "delta_pp": -0.445,
+              "gross_bp": -1.2012,
+              "baseline_bp": -0.721,
+              "delta_bp": -0.4802,
+              "gt5_pct": 40.7,
+              "baseline_gt5_pct": 40.613,
+              "gt10_pct": 32.869,
+              "baseline_gt10_pct": 32.618
+            },
+            "h2": {
+              "n": 20182,
+              "reversal_pct": 47.81,
+              "baseline_pct": 48.17,
+              "delta_pp": -0.36,
+              "gross_bp": -1.6925,
+              "baseline_bp": -1.5388,
+              "delta_bp": -0.1537,
+              "gt5_pct": 43.182,
+              "baseline_gt5_pct": 43.484,
+              "gt10_pct": 37.91,
+              "baseline_gt10_pct": 37.5
+            },
+            "h3": {
+              "n": 20040,
+              "reversal_pct": 48.363,
+              "baseline_pct": 48.416,
+              "delta_pp": -0.052,
+              "gross_bp": -2.1182,
+              "baseline_bp": -2.5855,
+              "delta_bp": 0.4673,
+              "gt5_pct": 44.78,
+              "baseline_gt5_pct": 44.51,
+              "gt10_pct": 40.304,
+              "baseline_gt10_pct": 39.471
+            },
+            "h6": {
+              "n": 19572,
+              "reversal_pct": 49.734,
+              "baseline_pct": 48.717,
+              "delta_pp": 1.017,
+              "gross_bp": -0.5863,
+              "baseline_bp": -4.9823,
+              "delta_bp": 4.396,
+              "gt5_pct": 47.226,
+              "baseline_gt5_pct": 46.023,
+              "gt10_pct": 43.864,
+              "baseline_gt10_pct": 42.449
+            }
+          },
+          "validation": {
+            "h1": {
+              "n": 3356,
+              "reversal_pct": 47.05,
+              "baseline_pct": 48.976,
+              "delta_pp": -1.926,
+              "gross_bp": -1.9107,
+              "baseline_bp": 0.2744,
+              "delta_bp": -2.185,
+              "gt5_pct": 41.448,
+              "baseline_gt5_pct": 43.036,
+              "gt10_pct": 34.863,
+              "baseline_gt10_pct": 35.389
+            },
+            "h2": {
+              "n": 3346,
+              "reversal_pct": 50.807,
+              "baseline_pct": 50.684,
+              "delta_pp": 0.123,
+              "gross_bp": 0.8047,
+              "baseline_bp": -0.505,
+              "delta_bp": 1.3097,
+              "gt5_pct": 47.25,
+              "baseline_gt5_pct": 46.418,
+              "gt10_pct": 41.273,
+              "baseline_gt10_pct": 40.837
+            },
+            "h3": {
+              "n": 3333,
+              "reversal_pct": 52.145,
+              "baseline_pct": 51.445,
+              "delta_pp": 0.701,
+              "gross_bp": 2.67,
+              "baseline_bp": -0.5301,
+              "delta_bp": 3.2,
+              "gt5_pct": 48.845,
+              "baseline_gt5_pct": 48.067,
+              "gt10_pct": 44.284,
+              "baseline_gt10_pct": 43.393
+            },
+            "h6": {
+              "n": 3300,
+              "reversal_pct": 54.424,
+              "baseline_pct": 51.754,
+              "delta_pp": 2.671,
+              "gross_bp": 6.212,
+              "baseline_bp": -2.3357,
+              "delta_bp": 8.5477,
+              "gt5_pct": 52.0,
+              "baseline_gt5_pct": 49.269,
+              "gt10_pct": 49.0,
+              "baseline_gt10_pct": 46.074
+            }
+          },
+          "test": {
+            "h1": {
+              "n": 4411,
+              "reversal_pct": 51.145,
+              "baseline_pct": 48.268,
+              "delta_pp": 2.877,
+              "gross_bp": 0.1294,
+              "baseline_bp": -0.8458,
+              "delta_bp": 0.9752,
+              "gt5_pct": 45.908,
+              "baseline_gt5_pct": 42.401,
+              "gt10_pct": 39.243,
+              "baseline_gt10_pct": 34.922
+            },
+            "h2": {
+              "n": 4390,
+              "reversal_pct": 52.597,
+              "baseline_pct": 49.31,
+              "delta_pp": 3.287,
+              "gross_bp": 0.7634,
+              "baseline_bp": -1.9427,
+              "delta_bp": 2.7061,
+              "gt5_pct": 48.724,
+              "baseline_gt5_pct": 45.022,
+              "gt10_pct": 43.713,
+              "baseline_gt10_pct": 39.6
+            },
+            "h3": {
+              "n": 4339,
+              "reversal_pct": 52.962,
+              "baseline_pct": 49.885,
+              "delta_pp": 3.076,
+              "gross_bp": -0.4668,
+              "baseline_bp": -2.8445,
+              "delta_bp": 2.3778,
+              "gt5_pct": 49.873,
+              "baseline_gt5_pct": 46.452,
+              "gt10_pct": 45.356,
+              "baseline_gt10_pct": 41.893
+            },
+            "h6": {
+              "n": 4230,
+              "reversal_pct": 52.53,
+              "baseline_pct": 50.948,
+              "delta_pp": 1.581,
+              "gross_bp": -4.8138,
+              "baseline_bp": -4.6727,
+              "delta_bp": -0.1411,
+              "gt5_pct": 50.165,
+              "baseline_gt5_pct": 48.341,
+              "gt10_pct": 46.738,
+              "baseline_gt10_pct": 44.995
+            }
+          },
+          "all": {
+            "h1": {
+              "n": 28084,
+              "reversal_pct": 47.55,
+              "baseline_pct": 47.651,
+              "delta_pp": -0.101,
+              "gross_bp": -1.077,
+              "baseline_bp": -0.6216,
+              "delta_bp": -0.4554,
+              "gt5_pct": 41.607,
+              "baseline_gt5_pct": 41.183,
+              "gt10_pct": 34.108,
+              "baseline_gt10_pct": 33.311
+            },
+            "h2": {
+              "n": 27918,
+              "reversal_pct": 48.922,
+              "baseline_pct": 48.651,
+              "delta_pp": 0.271,
+              "gross_bp": -1.0071,
+              "baseline_bp": -1.4784,
+              "delta_bp": 0.4714,
+              "gt5_pct": 44.541,
+              "baseline_gt5_pct": 44.077,
+              "gt10_pct": 39.226,
+              "baseline_gt10_pct": 38.23
+            },
+            "h3": {
+              "n": 27712,
+              "reversal_pct": 49.538,
+              "baseline_pct": 49.01,
+              "delta_pp": 0.528,
+              "gross_bp": -1.2837,
+              "baseline_bp": -2.3789,
+              "delta_bp": 1.0951,
+              "gt5_pct": 46.067,
+              "baseline_gt5_pct": 45.242,
+              "gt10_pct": 41.574,
+              "baseline_gt10_pct": 40.322
+            },
+            "h6": {
+              "n": 27102,
+              "reversal_pct": 50.742,
+              "baseline_pct": 49.435,
+              "delta_pp": 1.307,
+              "gross_bp": -0.4183,
+              "baseline_bp": -4.6117,
+              "delta_bp": 4.1934,
+              "gt5_pct": 48.266,
+              "baseline_gt5_pct": 46.78,
+              "gt10_pct": 44.938,
+              "baseline_gt10_pct": 43.288
+            }
+          }
+        },
+        "confidence_intervals_all": {
+          "h1": {
+            "delta_pp": [
+              -1.2324,
+              1.0737
+            ],
+            "delta_bp": [
+              -1.2438,
+              0.3309
+            ]
+          },
+          "h2": {
+            "delta_pp": [
+              -0.9331,
+              1.4402
+            ],
+            "delta_bp": [
+              -0.6799,
+              1.6046
+            ]
+          },
+          "h3": {
+            "delta_pp": [
+              -0.8247,
+              1.9488
+            ],
+            "delta_bp": [
+              -0.4327,
+              2.6017
+            ]
+          },
+          "h6": {
+            "delta_pp": [
+              0.0532,
+              2.4615
+            ],
+            "delta_bp": [
+              1.0724,
+              7.4209
+            ]
+          }
+        },
+        "day_consistency": {
+          "test": {
+            "days": 4,
+            "positive_delta_pp_days": 4,
+            "positive_delta_bp_days": 4,
+            "median_delta_pp": 2.518,
+            "median_delta_bp": 2.5433
+          },
+          "all": {
+            "days": 26,
+            "positive_delta_pp_days": 14,
+            "positive_delta_bp_days": 16,
+            "median_delta_pp": 0.352,
+            "median_delta_bp": 0.9333
+          }
+        }
+      }
+    },
+    "rd_divergence": {
+      "bullish": {
+        "splits": {
+          "train": {
+            "h1": {
+              "n": 8298,
+              "reversal_pct": 49.651,
+              "baseline_pct": 45.819,
+              "delta_pp": 3.831,
+              "gross_bp": 3.5717,
+              "baseline_bp": -0.6638,
+              "delta_bp": 4.2355,
+              "gt5_pct": 42.613,
+              "baseline_gt5_pct": 39.02,
+              "gt10_pct": 34.9,
+              "baseline_gt10_pct": 31.095
+            },
+            "h2": {
+              "n": 8275,
+              "reversal_pct": 53.656,
+              "baseline_pct": 46.88,
+              "delta_pp": 6.776,
+              "gross_bp": 7.5986,
+              "baseline_bp": -1.321,
+              "delta_bp": 8.9196,
+              "gt5_pct": 48.556,
+              "baseline_gt5_pct": 41.893,
+              "gt10_pct": 42.344,
+              "baseline_gt10_pct": 35.634
+            },
+            "h3": {
+              "n": 8261,
+              "reversal_pct": 53.553,
+              "baseline_pct": 46.799,
+              "delta_pp": 6.753,
+              "gross_bp": 9.5544,
+              "baseline_bp": -2.0602,
+              "delta_bp": 11.6146,
+              "gt5_pct": 49.219,
+              "baseline_gt5_pct": 42.729,
+              "gt10_pct": 43.99,
+              "baseline_gt10_pct": 37.574
+            },
+            "h6": {
+              "n": 8163,
+              "reversal_pct": 51.341,
+              "baseline_pct": 46.423,
+              "delta_pp": 4.918,
+              "gross_bp": 10.554,
+              "baseline_bp": -3.5129,
+              "delta_bp": 14.0669,
+              "gt5_pct": 48.622,
+              "baseline_gt5_pct": 43.455,
+              "gt10_pct": 45.412,
+              "baseline_gt10_pct": 39.746
+            }
+          },
+          "validation": {
+            "h1": {
+              "n": 1527,
+              "reversal_pct": 52.849,
+              "baseline_pct": 46.889,
+              "delta_pp": 5.96,
+              "gross_bp": 4.4867,
+              "baseline_bp": 0.2986,
+              "delta_bp": 4.1881,
+              "gt5_pct": 47.217,
+              "baseline_gt5_pct": 40.554,
+              "gt10_pct": 39.817,
+              "baseline_gt10_pct": 32.581
+            },
+            "h2": {
+              "n": 1511,
+              "reversal_pct": 51.754,
+              "baseline_pct": 47.468,
+              "delta_pp": 4.286,
+              "gross_bp": 4.6247,
+              "baseline_bp": 0.2826,
+              "delta_bp": 4.3421,
+              "gt5_pct": 47.452,
+              "baseline_gt5_pct": 42.887,
+              "gt10_pct": 41.099,
+              "baseline_gt10_pct": 36.75
+            },
+            "h3": {
+              "n": 1504,
+              "reversal_pct": 50.798,
+              "baseline_pct": 47.646,
+              "delta_pp": 3.152,
+              "gross_bp": 2.7365,
+              "baseline_bp": 0.4453,
+              "delta_bp": 2.2912,
+              "gt5_pct": 46.875,
+              "baseline_gt5_pct": 43.739,
+              "gt10_pct": 42.221,
+              "baseline_gt10_pct": 38.792
+            },
+            "h6": {
+              "n": 1468,
+              "reversal_pct": 48.501,
+              "baseline_pct": 46.568,
+              "delta_pp": 1.934,
+              "gross_bp": 8.3621,
+              "baseline_bp": -0.6784,
+              "delta_bp": 9.0405,
+              "gt5_pct": 46.798,
+              "baseline_gt5_pct": 43.773,
+              "gt10_pct": 43.052,
+              "baseline_gt10_pct": 40.302
+            }
+          },
+          "test": {
+            "h1": {
+              "n": 1868,
+              "reversal_pct": 48.608,
+              "baseline_pct": 46.901,
+              "delta_pp": 1.708,
+              "gross_bp": 1.5795,
+              "baseline_bp": 0.5433,
+              "delta_bp": 1.0362,
+              "gt5_pct": 41.97,
+              "baseline_gt5_pct": 40.491,
+              "gt10_pct": 34.101,
+              "baseline_gt10_pct": 32.915
+            },
+            "h2": {
+              "n": 1860,
+              "reversal_pct": 53.118,
+              "baseline_pct": 47.387,
+              "delta_pp": 5.732,
+              "gross_bp": 4.2783,
+              "baseline_bp": 0.7357,
+              "delta_bp": 3.5426,
+              "gt5_pct": 49.032,
+              "baseline_gt5_pct": 42.864,
+              "gt10_pct": 43.333,
+              "baseline_gt10_pct": 37.271
+            },
+            "h3": {
+              "n": 1856,
+              "reversal_pct": 53.071,
+              "baseline_pct": 47.104,
+              "delta_pp": 5.967,
+              "gross_bp": 4.9678,
+              "baseline_bp": 0.7968,
+              "delta_bp": 4.171,
+              "gt5_pct": 50.0,
+              "baseline_gt5_pct": 43.406,
+              "gt10_pct": 46.121,
+              "baseline_gt10_pct": 38.826
+            },
+            "h6": {
+              "n": 1762,
+              "reversal_pct": 54.257,
+              "baseline_pct": 48.319,
+              "delta_pp": 5.938,
+              "gross_bp": 15.7552,
+              "baseline_bp": 3.0207,
+              "delta_bp": 12.7345,
+              "gt5_pct": 51.476,
+              "baseline_gt5_pct": 45.747,
+              "gt10_pct": 48.07,
+              "baseline_gt10_pct": 42.379
+            }
+          },
+          "all": {
+            "h1": {
+              "n": 11693,
+              "reversal_pct": 49.902,
+              "baseline_pct": 46.132,
+              "delta_pp": 3.77,
+              "gross_bp": 3.373,
+              "baseline_bp": -0.3453,
+              "delta_bp": 3.7182,
+              "gt5_pct": 43.111,
+              "baseline_gt5_pct": 39.455,
+              "gt10_pct": 35.414,
+              "baseline_gt10_pct": 31.58
+            },
+            "h2": {
+              "n": 11646,
+              "reversal_pct": 53.323,
+              "baseline_pct": 47.037,
+              "delta_pp": 6.286,
+              "gross_bp": 6.6825,
+              "baseline_bp": -0.7845,
+              "delta_bp": 7.4669,
+              "gt5_pct": 48.489,
+              "baseline_gt5_pct": 42.177,
+              "gt10_pct": 42.341,
+              "baseline_gt10_pct": 36.04
+            },
+            "h3": {
+              "n": 11621,
+              "reversal_pct": 53.119,
+              "baseline_pct": 46.958,
+              "delta_pp": 6.162,
+              "gross_bp": 7.9395,
+              "baseline_bp": -1.2796,
+              "delta_bp": 9.2191,
+              "gt5_pct": 49.041,
+              "baseline_gt5_pct": 42.968,
+              "gt10_pct": 44.101,
+              "baseline_gt10_pct": 37.932
+            },
+            "h6": {
+              "n": 11393,
+              "reversal_pct": 51.426,
+              "baseline_pct": 46.735,
+              "delta_pp": 4.692,
+              "gross_bp": 11.076,
+              "baseline_bp": -2.1372,
+              "delta_bp": 13.2132,
+              "gt5_pct": 48.828,
+              "baseline_gt5_pct": 43.85,
+              "gt10_pct": 45.519,
+              "baseline_gt10_pct": 40.225
+            }
+          }
+        },
+        "confidence_intervals_all": {
+          "h1": {
+            "delta_pp": [
+              2.2124,
+              5.3736
+            ],
+            "delta_bp": [
+              2.4803,
+              4.8257
+            ]
+          },
+          "h2": {
+            "delta_pp": [
+              4.6905,
+              7.803
+            ],
+            "delta_bp": [
+              4.9376,
+              10.1111
+            ]
+          },
+          "h3": {
+            "delta_pp": [
+              4.5034,
+              7.8172
+            ],
+            "delta_bp": [
+              5.9166,
+              12.7386
+            ]
+          },
+          "h6": {
+            "delta_pp": [
+              3.0768,
+              6.3845
+            ],
+            "delta_bp": [
+              9.482,
+              17.1876
+            ]
+          }
+        },
+        "day_consistency": {
+          "test": {
+            "days": 4,
+            "positive_delta_pp_days": 4,
+            "positive_delta_bp_days": 3,
+            "median_delta_pp": 4.188,
+            "median_delta_bp": 6.6498
+          },
+          "all": {
+            "days": 26,
+            "positive_delta_pp_days": 26,
+            "positive_delta_bp_days": 23,
+            "median_delta_pp": 5.727,
+            "median_delta_bp": 8.4497
+          }
+        }
+      },
+      "bearish": {
+        "splits": {
+          "train": {
+            "h1": {
+              "n": 6697,
+              "reversal_pct": 52.65,
+              "baseline_pct": 47.824,
+              "delta_pp": 4.826,
+              "gross_bp": 7.3106,
+              "baseline_bp": -0.4521,
+              "delta_bp": 7.7627,
+              "gt5_pct": 46.693,
+              "baseline_gt5_pct": 41.157,
+              "gt10_pct": 38.674,
+              "baseline_gt10_pct": 33.258
+            },
+            "h2": {
+              "n": 6652,
+              "reversal_pct": 54.856,
+              "baseline_pct": 48.9,
+              "delta_pp": 5.955,
+              "gross_bp": 11.5172,
+              "baseline_bp": -0.7887,
+              "delta_bp": 12.3059,
+              "gt5_pct": 50.165,
+              "baseline_gt5_pct": 44.213,
+              "gt10_pct": 45.129,
+              "baseline_gt10_pct": 38.333
+            },
+            "h3": {
+              "n": 6621,
+              "reversal_pct": 55.173,
+              "baseline_pct": 49.45,
+              "delta_pp": 5.723,
+              "gross_bp": 12.39,
+              "baseline_bp": -1.1821,
+              "delta_bp": 13.5721,
+              "gt5_pct": 51.563,
+              "baseline_gt5_pct": 45.499,
+              "gt10_pct": 47.183,
+              "baseline_gt10_pct": 40.512
+            },
+            "h6": {
+              "n": 6489,
+              "reversal_pct": 57.79,
+              "baseline_pct": 50.17,
+              "delta_pp": 7.62,
+              "gross_bp": 20.7368,
+              "baseline_bp": -1.8173,
+              "delta_bp": 22.5541,
+              "gt5_pct": 55.263,
+              "baseline_gt5_pct": 47.456,
+              "gt10_pct": 52.088,
+              "baseline_gt10_pct": 43.934
+            }
+          },
+          "validation": {
+            "h1": {
+              "n": 1252,
+              "reversal_pct": 51.438,
+              "baseline_pct": 49.098,
+              "delta_pp": 2.34,
+              "gross_bp": 8.4318,
+              "baseline_bp": 0.7538,
+              "delta_bp": 7.678,
+              "gt5_pct": 45.208,
+              "baseline_gt5_pct": 43.187,
+              "gt10_pct": 38.259,
+              "baseline_gt10_pct": 35.578
+            },
+            "h2": {
+              "n": 1246,
+              "reversal_pct": 56.34,
+              "baseline_pct": 51.003,
+              "delta_pp": 5.337,
+              "gross_bp": 16.0882,
+              "baseline_bp": 0.712,
+              "delta_bp": 15.3761,
+              "gt5_pct": 52.568,
+              "baseline_gt5_pct": 46.725,
+              "gt10_pct": 47.191,
+              "baseline_gt10_pct": 41.039
+            },
+            "h3": {
+              "n": 1237,
+              "reversal_pct": 58.286,
+              "baseline_pct": 51.916,
+              "delta_pp": 6.371,
+              "gross_bp": 19.137,
+              "baseline_bp": 1.5639,
+              "delta_bp": 17.5731,
+              "gt5_pct": 54.972,
+              "baseline_gt5_pct": 48.465,
+              "gt10_pct": 50.525,
+              "baseline_gt10_pct": 43.661
+            },
+            "h6": {
+              "n": 1226,
+              "reversal_pct": 60.114,
+              "baseline_pct": 52.534,
+              "delta_pp": 7.58,
+              "gross_bp": 25.289,
+              "baseline_bp": 2.3502,
+              "delta_bp": 22.9389,
+              "gt5_pct": 57.749,
+              "baseline_gt5_pct": 49.899,
+              "gt10_pct": 54.568,
+              "baseline_gt10_pct": 46.666
+            }
+          },
+          "test": {
+            "h1": {
+              "n": 1386,
+              "reversal_pct": 57.359,
+              "baseline_pct": 48.332,
+              "delta_pp": 9.028,
+              "gross_bp": 11.0726,
+              "baseline_bp": -1.0827,
+              "delta_bp": 12.1553,
+              "gt5_pct": 51.948,
+              "baseline_gt5_pct": 42.627,
+              "gt10_pct": 45.382,
+              "baseline_gt10_pct": 35.518
+            },
+            "h2": {
+              "n": 1378,
+              "reversal_pct": 60.232,
+              "baseline_pct": 49.474,
+              "delta_pp": 10.758,
+              "gross_bp": 18.3694,
+              "baseline_bp": -2.211,
+              "delta_bp": 20.5804,
+              "gt5_pct": 56.531,
+              "baseline_gt5_pct": 45.289,
+              "gt10_pct": 52.032,
+              "baseline_gt10_pct": 40.132
+            },
+            "h3": {
+              "n": 1370,
+              "reversal_pct": 59.854,
+              "baseline_pct": 50.148,
+              "delta_pp": 9.707,
+              "gross_bp": 18.519,
+              "baseline_bp": -3.1349,
+              "delta_bp": 21.6539,
+              "gt5_pct": 56.131,
+              "baseline_gt5_pct": 46.84,
+              "gt10_pct": 51.679,
+              "baseline_gt10_pct": 42.369
+            },
+            "h6": {
+              "n": 1339,
+              "reversal_pct": 60.418,
+              "baseline_pct": 51.525,
+              "delta_pp": 8.893,
+              "gross_bp": 20.4232,
+              "baseline_bp": -4.6448,
+              "delta_bp": 25.068,
+              "gt5_pct": 57.58,
+              "baseline_gt5_pct": 48.911,
+              "gt10_pct": 54.444,
+              "baseline_gt10_pct": 45.578
+            }
+          },
+          "all": {
+            "h1": {
+              "n": 9335,
+              "reversal_pct": 53.187,
+              "baseline_pct": 48.07,
+              "delta_pp": 5.116,
+              "gross_bp": 8.0195,
+              "baseline_bp": -0.384,
+              "delta_bp": 8.4035,
+              "gt5_pct": 47.274,
+              "baseline_gt5_pct": 41.648,
+              "gt10_pct": 39.614,
+              "baseline_gt10_pct": 33.905
+            },
+            "h2": {
+              "n": 9276,
+              "reversal_pct": 55.854,
+              "baseline_pct": 49.268,
+              "delta_pp": 6.586,
+              "gross_bp": 13.1491,
+              "baseline_bp": -0.7984,
+              "delta_bp": 13.9475,
+              "gt5_pct": 51.434,
+              "baseline_gt5_pct": 44.71,
+              "gt10_pct": 46.432,
+              "baseline_gt10_pct": 38.964
+            },
+            "h3": {
+              "n": 9228,
+              "reversal_pct": 56.285,
+              "baseline_pct": 49.884,
+              "delta_pp": 6.401,
+              "gross_bp": 14.2044,
+              "baseline_bp": -1.1039,
+              "delta_bp": 15.3083,
+              "gt5_pct": 52.698,
+              "baseline_gt5_pct": 46.096,
+              "gt10_pct": 48.299,
+              "baseline_gt10_pct": 41.21
+            },
+            "h6": {
+              "n": 9054,
+              "reversal_pct": 58.493,
+              "baseline_pct": 50.691,
+              "delta_pp": 7.803,
+              "gross_bp": 21.3069,
+              "baseline_bp": -1.6711,
+              "delta_bp": 22.978,
+              "gt5_pct": 55.942,
+              "baseline_gt5_pct": 48.002,
+              "gt10_pct": 52.772,
+              "baseline_gt10_pct": 44.547
+            }
+          }
+        },
+        "confidence_intervals_all": {
+          "h1": {
+            "delta_pp": [
+              3.6247,
+              6.6608
+            ],
+            "delta_bp": [
+              6.7466,
+              10.2636
+            ]
+          },
+          "h2": {
+            "delta_pp": [
+              5.3616,
+              7.9366
+            ],
+            "delta_bp": [
+              11.832,
+              16.2673
+            ]
+          },
+          "h3": {
+            "delta_pp": [
+              4.7765,
+              8.0653
+            ],
+            "delta_bp": [
+              12.3825,
+              18.3626
+            ]
+          },
+          "h6": {
+            "delta_pp": [
+              6.5249,
+              9.2512
+            ],
+            "delta_bp": [
+              17.6895,
+              28.9037
+            ]
+          }
+        },
+        "day_consistency": {
+          "test": {
+            "days": 4,
+            "positive_delta_pp_days": 4,
+            "positive_delta_bp_days": 4,
+            "median_delta_pp": 10.654,
+            "median_delta_bp": 21.1837
+          },
+          "all": {
+            "days": 26,
+            "positive_delta_pp_days": 26,
+            "positive_delta_bp_days": 26,
+            "median_delta_pp": 6.299,
+            "median_delta_bp": 13.925
+          }
+        }
+      }
+    },
+    "both_divergence": {
+      "bullish": {
+        "splits": {
+          "train": {
+            "h1": {
+              "n": 6865,
+              "reversal_pct": 47.983,
+              "baseline_pct": 45.893,
+              "delta_pp": 2.09,
+              "gross_bp": 2.2349,
+              "baseline_bp": -0.7442,
+              "delta_bp": 2.9791,
+              "gt5_pct": 40.83,
+              "baseline_gt5_pct": 39.019,
+              "gt10_pct": 33.401,
+              "baseline_gt10_pct": 31.09
+            },
+            "h2": {
+              "n": 6848,
+              "reversal_pct": 52.439,
+              "baseline_pct": 46.825,
+              "delta_pp": 5.614,
+              "gross_bp": 5.3917,
+              "baseline_bp": -1.5078,
+              "delta_bp": 6.8995,
+              "gt5_pct": 47.386,
+              "baseline_gt5_pct": 41.795,
+              "gt10_pct": 41.165,
+              "baseline_gt10_pct": 35.549
+            },
+            "h3": {
+              "n": 6840,
+              "reversal_pct": 52.105,
+              "baseline_pct": 46.667,
+              "delta_pp": 5.438,
+              "gross_bp": 6.2799,
+              "baseline_bp": -2.3432,
+              "delta_bp": 8.6231,
+              "gt5_pct": 47.69,
+              "baseline_gt5_pct": 42.573,
+              "gt10_pct": 42.558,
+              "baseline_gt10_pct": 37.416
+            },
+            "h6": {
+              "n": 6758,
+              "reversal_pct": 49.482,
+              "baseline_pct": 46.131,
+              "delta_pp": 3.351,
+              "gross_bp": 5.3655,
+              "baseline_bp": -4.0918,
+              "delta_bp": 9.4573,
+              "gt5_pct": 46.819,
+              "baseline_gt5_pct": 43.156,
+              "gt10_pct": 43.593,
+              "baseline_gt10_pct": 39.455
+            }
+          },
+          "validation": {
+            "h1": {
+              "n": 1334,
+              "reversal_pct": 52.324,
+              "baseline_pct": 46.96,
+              "delta_pp": 5.364,
+              "gross_bp": 3.8876,
+              "baseline_bp": 0.2084,
+              "delta_bp": 3.6792,
+              "gt5_pct": 46.477,
+              "baseline_gt5_pct": 40.487,
+              "gt10_pct": 39.13,
+              "baseline_gt10_pct": 32.478
+            },
+            "h2": {
+              "n": 1318,
+              "reversal_pct": 49.545,
+              "baseline_pct": 47.505,
+              "delta_pp": 2.039,
+              "gross_bp": 2.0335,
+              "baseline_bp": 0.1189,
+              "delta_bp": 1.9146,
+              "gt5_pct": 45.296,
+              "baseline_gt5_pct": 42.843,
+              "gt10_pct": 38.998,
+              "baseline_gt10_pct": 36.631
+            },
+            "h3": {
+              "n": 1311,
+              "reversal_pct": 49.352,
+              "baseline_pct": 47.612,
+              "delta_pp": 1.74,
+              "gross_bp": 1.5269,
+              "baseline_bp": 0.0541,
+              "delta_bp": 1.4728,
+              "gt5_pct": 45.08,
+              "baseline_gt5_pct": 43.689,
+              "gt10_pct": 40.122,
+              "baseline_gt10_pct": 38.715
+            },
+            "h6": {
+              "n": 1280,
+              "reversal_pct": 46.797,
+              "baseline_pct": 46.52,
+              "delta_pp": 0.277,
+              "gross_bp": 5.2747,
+              "baseline_bp": -1.4427,
+              "delta_bp": 6.7174,
+              "gt5_pct": 45.0,
+              "baseline_gt5_pct": 43.66,
+              "gt10_pct": 41.25,
+              "baseline_gt10_pct": 40.152
+            }
+          },
+          "test": {
+            "h1": {
+              "n": 1540,
+              "reversal_pct": 47.273,
+              "baseline_pct": 46.981,
+              "delta_pp": 0.291,
+              "gross_bp": -0.7338,
+              "baseline_bp": 0.4391,
+              "delta_bp": -1.1729,
+              "gt5_pct": 40.519,
+              "baseline_gt5_pct": 40.497,
+              "gt10_pct": 32.208,
+              "baseline_gt10_pct": 32.918
+            },
+            "h2": {
+              "n": 1534,
+              "reversal_pct": 51.565,
+              "baseline_pct": 47.441,
+              "delta_pp": 4.124,
+              "gross_bp": 1.6027,
+              "baseline_bp": 0.4503,
+              "delta_bp": 1.1523,
+              "gt5_pct": 47.262,
+              "baseline_gt5_pct": 42.85,
+              "gt10_pct": 41.069,
+              "baseline_gt10_pct": 37.228
+            },
+            "h3": {
+              "n": 1530,
+              "reversal_pct": 50.915,
+              "baseline_pct": 47.093,
+              "delta_pp": 3.822,
+              "gross_bp": 1.1729,
+              "baseline_bp": 0.291,
+              "delta_bp": 0.8819,
+              "gt5_pct": 47.843,
+              "baseline_gt5_pct": 43.32,
+              "gt10_pct": 43.856,
+              "baseline_gt10_pct": 38.713
+            },
+            "h6": {
+              "n": 1447,
+              "reversal_pct": 51.97,
+              "baseline_pct": 48.084,
+              "delta_pp": 3.886,
+              "gross_bp": 10.7248,
+              "baseline_bp": 1.9972,
+              "delta_bp": 8.7276,
+              "gt5_pct": 49.343,
+              "baseline_gt5_pct": 45.455,
+              "gt10_pct": 45.888,
+              "baseline_gt10_pct": 42.109
+            }
+          },
+          "all": {
+            "h1": {
+              "n": 9739,
+              "reversal_pct": 48.465,
+              "baseline_pct": 46.211,
+              "delta_pp": 2.254,
+              "gross_bp": 1.9919,
+              "baseline_bp": -0.4266,
+              "delta_bp": 2.4185,
+              "gt5_pct": 41.555,
+              "baseline_gt5_pct": 39.454,
+              "gt10_pct": 33.997,
+              "baseline_gt10_pct": 31.569
+            },
+            "h2": {
+              "n": 9700,
+              "reversal_pct": 51.907,
+              "baseline_pct": 47.015,
+              "delta_pp": 4.892,
+              "gross_bp": 4.3362,
+              "baseline_bp": -0.9771,
+              "delta_bp": 5.3133,
+              "gt5_pct": 47.082,
+              "baseline_gt5_pct": 42.104,
+              "gt10_pct": 40.856,
+              "baseline_gt10_pct": 35.962
+            },
+            "h3": {
+              "n": 9681,
+              "reversal_pct": 51.544,
+              "baseline_pct": 46.862,
+              "delta_pp": 4.682,
+              "gross_bp": 4.8291,
+              "baseline_bp": -1.6023,
+              "delta_bp": 6.4314,
+              "gt5_pct": 47.361,
+              "baseline_gt5_pct": 42.842,
+              "gt10_pct": 42.434,
+              "baseline_gt10_pct": 37.797
+            },
+            "h6": {
+              "n": 9485,
+              "reversal_pct": 49.499,
+              "baseline_pct": 46.481,
+              "delta_pp": 3.018,
+              "gross_bp": 6.1708,
+              "baseline_bp": -2.8054,
+              "delta_bp": 8.9762,
+              "gt5_pct": 46.958,
+              "baseline_gt5_pct": 43.574,
+              "gt10_pct": 43.627,
+              "baseline_gt10_pct": 39.954
+            }
+          }
+        },
+        "confidence_intervals_all": {
+          "h1": {
+            "delta_pp": [
+              0.3997,
+              4.144
+            ],
+            "delta_bp": [
+              0.8584,
+              3.8054
+            ]
+          },
+          "h2": {
+            "delta_pp": [
+              2.9969,
+              6.7289
+            ],
+            "delta_bp": [
+              2.5139,
+              8.2536
+            ]
+          },
+          "h3": {
+            "delta_pp": [
+              2.6932,
+              6.6257
+            ],
+            "delta_bp": [
+              3.2183,
+              9.9589
+            ]
+          },
+          "h6": {
+            "delta_pp": [
+              1.265,
+              4.878
+            ],
+            "delta_bp": [
+              5.3311,
+              13.0581
+            ]
+          }
+        },
+        "day_consistency": {
+          "test": {
+            "days": 4,
+            "positive_delta_pp_days": 4,
+            "positive_delta_bp_days": 3,
+            "median_delta_pp": 2.715,
+            "median_delta_bp": 2.9638
+          },
+          "all": {
+            "days": 26,
+            "positive_delta_pp_days": 22,
+            "positive_delta_bp_days": 21,
+            "median_delta_pp": 3.674,
+            "median_delta_bp": 5.8702
+          }
+        }
+      },
+      "bearish": {
+        "splits": {
+          "train": {
+            "h1": {
+              "n": 5604,
+              "reversal_pct": 50.999,
+              "baseline_pct": 47.771,
+              "delta_pp": 3.229,
+              "gross_bp": 6.1635,
+              "baseline_bp": -0.6026,
+              "delta_bp": 6.7661,
+              "gt5_pct": 45.182,
+              "baseline_gt5_pct": 41.131,
+              "gt10_pct": 37.366,
+              "baseline_gt10_pct": 33.235
+            },
+            "h2": {
+              "n": 5567,
+              "reversal_pct": 53.673,
+              "baseline_pct": 48.727,
+              "delta_pp": 4.946,
+              "gross_bp": 9.6007,
+              "baseline_bp": -1.1367,
+              "delta_bp": 10.7374,
+              "gt5_pct": 48.859,
+              "baseline_gt5_pct": 44.039,
+              "gt10_pct": 43.973,
+              "baseline_gt10_pct": 38.189
+            },
+            "h3": {
+              "n": 5539,
+              "reversal_pct": 53.114,
+              "baseline_pct": 49.164,
+              "delta_pp": 3.95,
+              "gross_bp": 9.522,
+              "baseline_bp": -1.7578,
+              "delta_bp": 11.2798,
+              "gt5_pct": 49.54,
+              "baseline_gt5_pct": 45.206,
+              "gt10_pct": 45.423,
+              "baseline_gt10_pct": 40.251
+            },
+            "h6": {
+              "n": 5420,
+              "reversal_pct": 55.554,
+              "baseline_pct": 49.636,
+              "delta_pp": 5.917,
+              "gross_bp": 15.2559,
+              "baseline_bp": -3.1323,
+              "delta_bp": 18.3882,
+              "gt5_pct": 53.007,
+              "baseline_gt5_pct": 46.959,
+              "gt10_pct": 49.779,
+              "baseline_gt10_pct": 43.461
+            }
+          },
+          "validation": {
+            "h1": {
+              "n": 1020,
+              "reversal_pct": 48.922,
+              "baseline_pct": 49.101,
+              "delta_pp": -0.179,
+              "gross_bp": 7.5403,
+              "baseline_bp": 0.5912,
+              "delta_bp": 6.9491,
+              "gt5_pct": 42.451,
+              "baseline_gt5_pct": 43.19,
+              "gt10_pct": 36.569,
+              "baseline_gt10_pct": 35.562
+            },
+            "h2": {
+              "n": 1015,
+              "reversal_pct": 53.793,
+              "baseline_pct": 50.899,
+              "delta_pp": 2.894,
+              "gross_bp": 15.2811,
+              "baseline_bp": 0.4042,
+              "delta_bp": 14.8769,
+              "gt5_pct": 50.148,
+              "baseline_gt5_pct": 46.622,
+              "gt10_pct": 45.419,
+              "baseline_gt10_pct": 40.937
+            },
+            "h3": {
+              "n": 1009,
+              "reversal_pct": 56.392,
+              "baseline_pct": 51.789,
+              "delta_pp": 4.604,
+              "gross_bp": 16.1249,
+              "baseline_bp": 1.1073,
+              "delta_bp": 15.0176,
+              "gt5_pct": 52.924,
+              "baseline_gt5_pct": 48.309,
+              "gt10_pct": 48.563,
+              "baseline_gt10_pct": 43.486
+            },
+            "h6": {
+              "n": 1001,
+              "reversal_pct": 58.242,
+              "baseline_pct": 52.204,
+              "delta_pp": 6.038,
+              "gross_bp": 20.4519,
+              "baseline_bp": 1.3824,
+              "delta_bp": 19.0696,
+              "gt5_pct": 55.445,
+              "baseline_gt5_pct": 49.557,
+              "gt10_pct": 52.448,
+              "baseline_gt10_pct": 46.346
+            }
+          },
+          "test": {
+            "h1": {
+              "n": 1140,
+              "reversal_pct": 54.912,
+              "baseline_pct": 48.42,
+              "delta_pp": 6.492,
+              "gross_bp": 7.2769,
+              "baseline_bp": -1.1337,
+              "delta_bp": 8.4106,
+              "gt5_pct": 49.386,
+              "baseline_gt5_pct": 42.664,
+              "gt10_pct": 43.333,
+              "baseline_gt10_pct": 35.501
+            },
+            "h2": {
+              "n": 1136,
+              "reversal_pct": 58.539,
+              "baseline_pct": 49.518,
+              "delta_pp": 9.021,
+              "gross_bp": 12.8488,
+              "baseline_bp": -2.3215,
+              "delta_bp": 15.1703,
+              "gt5_pct": 55.194,
+              "baseline_gt5_pct": 45.289,
+              "gt10_pct": 50.792,
+              "baseline_gt10_pct": 40.052
+            },
+            "h3": {
+              "n": 1128,
+              "reversal_pct": 58.777,
+              "baseline_pct": 50.148,
+              "delta_pp": 8.629,
+              "gross_bp": 11.8044,
+              "baseline_bp": -3.2941,
+              "delta_bp": 15.0985,
+              "gt5_pct": 54.876,
+              "baseline_gt5_pct": 46.783,
+              "gt10_pct": 50.621,
+              "baseline_gt10_pct": 42.303
+            },
+            "h6": {
+              "n": 1104,
+              "reversal_pct": 58.514,
+              "baseline_pct": 51.433,
+              "delta_pp": 7.082,
+              "gross_bp": 11.8684,
+              "baseline_bp": -5.0924,
+              "delta_bp": 16.9609,
+              "gt5_pct": 55.888,
+              "baseline_gt5_pct": 48.739,
+              "gt10_pct": 52.899,
+              "baseline_gt10_pct": 45.392
+            }
+          },
+          "all": {
+            "h1": {
+              "n": 7764,
+              "reversal_pct": 51.301,
+              "baseline_pct": 48.041,
+              "delta_pp": 3.26,
+              "gross_bp": 6.5078,
+              "baseline_bp": -0.5238,
+              "delta_bp": 7.0316,
+              "gt5_pct": 45.44,
+              "baseline_gt5_pct": 41.626,
+              "gt10_pct": 38.138,
+              "baseline_gt10_pct": 33.874
+            },
+            "h2": {
+              "n": 7718,
+              "reversal_pct": 54.405,
+              "baseline_pct": 49.129,
+              "delta_pp": 5.276,
+              "gross_bp": 10.8258,
+              "baseline_bp": -1.1085,
+              "delta_bp": 11.9342,
+              "gt5_pct": 49.961,
+              "baseline_gt5_pct": 44.563,
+              "gt10_pct": 45.167,
+              "baseline_gt10_pct": 38.825
+            },
+            "h3": {
+              "n": 7676,
+              "reversal_pct": 54.377,
+              "baseline_pct": 49.654,
+              "delta_pp": 4.723,
+              "gross_bp": 10.7254,
+              "baseline_bp": -1.6069,
+              "delta_bp": 12.3323,
+              "gt5_pct": 50.769,
+              "baseline_gt5_pct": 45.845,
+              "gt10_pct": 46.6,
+              "baseline_gt10_pct": 40.978
+            },
+            "h6": {
+              "n": 7525,
+              "reversal_pct": 56.346,
+              "baseline_pct": 50.241,
+              "delta_pp": 6.104,
+              "gross_bp": 15.4501,
+              "baseline_bp": -2.8193,
+              "delta_bp": 18.2695,
+              "gt5_pct": 53.754,
+              "baseline_gt5_pct": 47.566,
+              "gt10_pct": 50.591,
+              "baseline_gt10_pct": 44.128
+            }
+          }
+        },
+        "confidence_intervals_all": {
+          "h1": {
+            "delta_pp": [
+              1.6316,
+              5.0583
+            ],
+            "delta_bp": [
+              5.1305,
+              9.3171
+            ]
+          },
+          "h2": {
+            "delta_pp": [
+              3.7907,
+              6.9048
+            ],
+            "delta_bp": [
+              9.5139,
+              14.5513
+            ]
+          },
+          "h3": {
+            "delta_pp": [
+              2.9911,
+              6.5578
+            ],
+            "delta_bp": [
+              9.1397,
+              15.6211
+            ]
+          },
+          "h6": {
+            "delta_pp": [
+              4.9424,
+              7.2956
+            ],
+            "delta_bp": [
+              13.4033,
+              23.6729
+            ]
+          }
+        },
+        "day_consistency": {
+          "test": {
+            "days": 4,
+            "positive_delta_pp_days": 4,
+            "positive_delta_bp_days": 4,
+            "median_delta_pp": 9.25,
+            "median_delta_bp": 16.4074
+          },
+          "all": {
+            "days": 26,
+            "positive_delta_pp_days": 24,
+            "positive_delta_bp_days": 26,
+            "median_delta_pp": 4.627,
+            "median_delta_bp": 11.8217
+          }
+        }
+      }
+    }
+  },
+  "experiment": {
+    "name": "divergence",
+    "title": "Дивергенции RSI и rd_value",
+    "hypothesis": "Новый экстремум цены без подтверждения индикатором повышает вероятность разворота.",
+    "rules": [
+      "Бычья дивергенция: текущий low ниже минимального low предыдущих 20 баров, а RSI14 или rd_value выше значения на прежнем ценовом минимуме.",
+      "Медвежья дивергенция строится зеркально по high.",
+      "`both_divergence` требует одновременного подтверждения RSI14 и rd_value."
+    ]
+  }
+}

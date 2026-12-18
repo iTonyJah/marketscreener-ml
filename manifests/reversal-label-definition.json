@@ -1,0 +1,47 @@
+{
+  "generated_at_utc": "2026-12-17T14:59:33.753441+00:00",
+  "timeframe": "1m",
+  "method": "causal_deadband_zigzag_with_state_hysteresis",
+  "event_definition": {
+    "bullish": "SELL_HOLD -> BUY_HOLD at the confirmed lowest close",
+    "bearish": "BUY_HOLD -> SELL_HOLD at the confirmed highest close",
+    "event_timestamp": "extreme close that starts the opposite stable state",
+    "label_available_timestamp": "bar whose close crosses the opposite deadband",
+    "minimum_state_bars": 5
+  },
+  "deadband": {
+    "formula": "max(min_return_pct, rolling_std_1m * sqrt(horizon_bars) * vol_multiplier)",
+    "parameters": {
+      "horizon_bars": 10,
+      "vol_window": 30,
+      "vol_multiplier": 0.8,
+      "min_return_pct": 0.0015,
+      "stability_ratio": 0.5
+    }
+  },
+  "leakage_controls": {
+    "signal_barrier_used": false,
+    "cross_day_stitching": false,
+    "cross_gap_stitching": false,
+    "offline_label_availability_recorded": true,
+    "unconfirmed_tail_policy": "exclude bars after the last confirmed reversal; exclude the whole segment if no reversal was confirmed",
+    "unconfirmed_tail_assigned_no_turn": false
+  },
+  "evaluation": {
+    "max_detection_lag_bars": 10,
+    "prediction_cooldown_bars": 10
+  },
+  "stats": {
+    "rows": 8184077,
+    "valid_rows": 7956165,
+    "events": 478532,
+    "bullish_events": 239672,
+    "bearish_events": 238860,
+    "events_per_1000_valid_rows": 60.146063,
+    "confirmation_lag_mean_bars": 6.9241,
+    "confirmation_lag_median_bars": 5.0,
+    "confirmation_lag_p90_bars": 13.0,
+    "confirmation_lag_max_bars": 407,
+    "output_artifact": "artifacts/labels/reversal_labels_1m.csv.gz"
+  }
+}
