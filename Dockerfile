@@ -24,12 +24,12 @@ RUN python -m pip install --upgrade pip \
 RUN groupadd --gid 1000 app \
     && useradd --uid 1000 --gid 1000 --create-home app
 
-# Copy application sources
-COPY --chown=1000:1000 . .
-
-# Prepare working directories
+# Prepare working directories before copying weights to avoid duplicating layers
 RUN mkdir -p data artifacts demo manifests reports \
     && chown -R 1000:1000 /app
+
+# Copy application sources
+COPY --chown=1000:1000 . .
 
 USER 1000:1000
 
