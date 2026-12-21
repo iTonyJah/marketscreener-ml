@@ -1,0 +1,9 @@
+.git/
+.venv/
+.venv_clean/
+__pycache__/
+.pytest_cache/
+data/
+artifacts/labels/
+artifacts/reversal-comparison/
+.env
